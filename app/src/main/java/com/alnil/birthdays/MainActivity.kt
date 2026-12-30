@@ -195,8 +195,25 @@ object ReminderScheduler {
         context.startActivity(intent)
     }
 
+    fun cancel(context: Context, event: BirthdayEvent) {
+        val am = context.getSystemService(AlarmManager::class.java)
+        for (offset in listOf(1, 2)) {
+            val reqCode = (event.id.hashCode() * 31) + offset
+            val intent = Intent(context, ReminderReceiver::class.java)
+            val pi = PendingIntent.getBroadcast(
+                context, reqCode, intent,
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            )
+            if (pi != null) {
+                am.cancel(pi)
+                pi.cancel()
+            }
+        }
+    }
+
     fun schedule(context: Context, event: BirthdayEvent) {
         ensureChannel(context)
+        cancel(context, event)
         val am = context.getSystemService(AlarmManager::class.java)
         val next = event.nextOccurrence()
         if (event.remindDayBefore) {
@@ -510,6 +527,7 @@ fun AlNilAppRoot() {
     var themeIdx by remember { mutableIntStateOf(repo.getThemeIndex()) }
     var tab by remember { mutableIntStateOf(0) }
     var showAdd by remember { mutableStateOf(false) }
+    var editTarget by remember { mutableStateOf<BirthdayEvent?>(null) }
     var cardTarget by remember { mutableStateOf<BirthdayEvent?>(null) }
 
     val primary = appPalettes[themeIdx.coerceIn(0, appPalettes.lastIndex)]
@@ -532,7 +550,10 @@ fun AlNilAppRoot() {
             },
             floatingActionButton = {
                 if (tab == 0) {
-                    FloatingActionButton(onClick = { showAdd = true }) {
+                    FloatingActionButton(onClick = {
+                        editTarget = null
+                        showAdd = true
+                    }) {
                         Icon(Icons.Default.Add, contentDescription = null)
                     }
                 }
@@ -547,11 +568,18 @@ fun AlNilAppRoot() {
         ) { pad ->
             Box(Modifier.padding(pad).fillMaxSize()) {
                 when (tab) {
-                    0 -> EventsScreen(events, columns, onOpenCard = { cardTarget = it }, onDelete = { ev ->
-                        events = events.filterNot { it.id == ev.id }
-                        repo.saveEvents(events)
-                        scope.launch { refreshAllWidgets(ctx) }
-                    })
+                    0 -> EventsScreen(
+                        events = events,
+                        columns = columns,
+                        onOpenCard = { cardTarget = it },
+                        onEdit = { editTarget = it },
+                        onDelete = { ev ->
+                            ReminderScheduler.cancel(ctx, ev)
+                            events = events.filterNot { it.id == ev.id }
+                            repo.saveEvents(events)
+                            scope.launch { refreshAllWidgets(ctx) }
+                        }
+                    )
                     1 -> SavedCardsScreen()
                     2 -> SettingsScreen(
                         themeIdx = themeIdx,
@@ -564,16 +592,25 @@ fun AlNilAppRoot() {
             }
         }
 
-        if (showAdd) {
-            AddBirthdayDialog(
-                onDismiss = { showAdd = false },
+        if (showAdd || editTarget != null) {
+            AddOrEditBirthdayDialog(
+                existing = editTarget,
+                onDismiss = {
+                    showAdd = false
+                    editTarget = null
+                },
                 onSave = { ev ->
-                    val updated = (events + ev).sortedBy { it.daysRemaining() }
+                    val updated = if (editTarget != null) {
+                        events.map { if (it.id == ev.id) ev else it }
+                    } else {
+                        events + ev
+                    }.sortedBy { it.daysRemaining() }
                     events = updated
                     repo.saveEvents(updated)
                     ReminderScheduler.schedule(ctx, ev)
                     scope.launch { refreshAllWidgets(ctx) }
                     showAdd = false
+                    editTarget = null
                 }
             )
         }
@@ -582,7 +619,13 @@ fun AlNilAppRoot() {
 }
 
 @Composable
-fun EventsScreen(events: List<BirthdayEvent>, columns: Int, onOpenCard: (BirthdayEvent) -> Unit, onDelete: (BirthdayEvent) -> Unit) {
+fun EventsScreen(
+    events: List<BirthdayEvent>,
+    columns: Int,
+    onOpenCard: (BirthdayEvent) -> Unit,
+    onEdit: (BirthdayEvent) -> Unit,
+    onDelete: (BirthdayEvent) -> Unit
+) {
     val next = events.firstOrNull()
     var tick by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) { while (true) { delay(1000); tick++ } }
@@ -612,6 +655,7 @@ fun EventsScreen(events: List<BirthdayEvent>, columns: Int, onOpenCard: (Birthda
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
+            contentPadding = PaddingValues(bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxSize()
@@ -637,22 +681,30 @@ fun EventsScreen(events: List<BirthdayEvent>, columns: Int, onOpenCard: (Birthda
                             overflow = TextOverflow.Ellipsis
                         )
                         Spacer(Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Button(
-                                onClick = { onOpenCard(ev) },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(
-                                    "🎉 ${stringResource(R.string.greet_btn)}",
-                                    fontSize = 12.sp,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                        Button(
+                            onClick = { onOpenCard(ev) },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                "🎉 ${stringResource(R.string.greet_btn)}",
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(onClick = { onEdit(ev) }, modifier = Modifier.size(36.dp)) {
+                                Icon(Icons.Default.Edit, contentDescription = "تعديل", tint = MaterialTheme.colorScheme.primary)
                             }
-                            IconButton(onClick = { onDelete(ev) }, modifier = Modifier.size(34.dp)) {
-                                Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                            IconButton(onClick = { onDelete(ev) }, modifier = Modifier.size(36.dp)) {
+                                Icon(Icons.Default.Delete, contentDescription = "حذف", tint = MaterialTheme.colorScheme.error)
                             }
                         }
                     }
@@ -866,25 +918,40 @@ fun SettingsScreen(themeIdx: Int, columns: Int, onTheme: (Int) -> Unit, onCols: 
 }
 
 @Composable
-fun AddBirthdayDialog(onDismiss: () -> Unit, onSave: (BirthdayEvent) -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var year by remember { mutableStateOf("1995") }
-    var month by remember { mutableStateOf("1") }
-    var day by remember { mutableStateOf("15") }
-    var gender by remember { mutableStateOf(Gender.MALE) }
-    var cardLang by remember { mutableStateOf(CardLang.AR) }
-    var dayBefore by remember { mutableStateOf(true) }
+fun AddOrEditBirthdayDialog(
+    existing: BirthdayEvent? = null,
+    onDismiss: () -> Unit,
+    onSave: (BirthdayEvent) -> Unit
+) {
+    val isEdit = existing != null
+    var name by remember(existing?.id) { mutableStateOf(existing?.name ?: "") }
+    var year by remember(existing?.id) { mutableStateOf((existing?.year ?: 1995).toString()) }
+    var month by remember(existing?.id) { mutableStateOf((existing?.month ?: 1).toString()) }
+    var day by remember(existing?.id) { mutableStateOf((existing?.day ?: 15).toString()) }
+    var gender by remember(existing?.id) { mutableStateOf(existing?.gender ?: Gender.MALE) }
+    var cardLang by remember(existing?.id) { mutableStateOf(existing?.cardLang ?: CardLang.AR) }
+    var langManuallyPicked by remember(existing?.id) { mutableStateOf(isEdit) }
+    var dayBefore by remember(existing?.id) { mutableStateOf(existing?.remindDayBefore ?: true) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.94f),
-        title = { Text(stringResource(R.string.add_birthday), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        title = {
+            Text(
+                if (isEdit) "تعديل عيد ميلاد" else stringResource(R.string.add_birthday),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = name,
-                    onValueChange = { name = it; cardLang = detectLanguage(it) },
+                    onValueChange = {
+                        name = it
+                        if (!langManuallyPicked) cardLang = detectLanguage(it)
+                    },
                     label = { Text("الاسم", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -902,7 +969,10 @@ fun AddBirthdayDialog(onDismiss: () -> Unit, onSave: (BirthdayEvent) -> Unit) {
                     CardLang.entries.forEach { l ->
                         FilterChip(
                             selected = cardLang == l,
-                            onClick = { cardLang = l },
+                            onClick = {
+                                cardLang = l
+                                langManuallyPicked = true
+                            },
                             label = {
                                 Text(
                                     "${l.flag} ${l.label}",
@@ -922,7 +992,15 @@ fun AddBirthdayDialog(onDismiss: () -> Unit, onSave: (BirthdayEvent) -> Unit) {
         confirmButton = {
             Button(onClick = {
                 if (name.isNotBlank()) {
-                    onSave(BirthdayEvent(
+                    val saved = existing?.copy(
+                        name = name.trim(),
+                        year = year.toIntOrNull() ?: existing.year,
+                        month = month.toIntOrNull() ?: existing.month,
+                        day = day.toIntOrNull() ?: existing.day,
+                        gender = gender,
+                        cardLang = cardLang,
+                        remindDayBefore = dayBefore
+                    ) ?: BirthdayEvent(
                         name = name.trim(),
                         year = year.toIntOrNull() ?: 1995,
                         month = month.toIntOrNull() ?: 1,
@@ -930,9 +1008,10 @@ fun AddBirthdayDialog(onDismiss: () -> Unit, onSave: (BirthdayEvent) -> Unit) {
                         gender = gender,
                         cardLang = cardLang,
                         remindDayBefore = dayBefore
-                    ))
+                    )
+                    onSave(saved)
                 }
-            }) { Text("حفظ", maxLines = 1, softWrap = false) }
+            }) { Text(if (isEdit) "تحديث" else "حفظ", maxLines = 1, softWrap = false) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("إغلاق", maxLines = 1, softWrap = false) } }
     )
