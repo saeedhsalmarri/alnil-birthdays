@@ -12,8 +12,8 @@ android {
         applicationId = "com.alnil.birthdays"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 4
+        versionName = "1.0.3"
 
         resourceConfigurations += listOf(
             "ar", "en", "fil", "ur", "fr", "es", "de", "tr", "hi", "in", "ru", "zh"
