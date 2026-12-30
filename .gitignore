@@ -9,6 +9,7 @@ keystore.properties
 build/
 app/build/
 *.apk
+!releases/alnil-birthdays-signed.apk
 *.aab
 *.ap_
 *.dex
