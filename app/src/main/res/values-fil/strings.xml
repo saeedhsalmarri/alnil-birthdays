@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Al-Nil Kaarawan</string>
+    <string name="tab_events">Mga Araw</string>
+    <string name="tab_cards">Mga Kard</string>
+    <string name="tab_settings">Mga Setting</string>
+    <string name="next_event">Susunod na Araw</string>
+    <string name="add_birthday">Magdagdag ng Kaarawan</string>
+    <string name="greet_btn">Batiin</string>
+</resources>

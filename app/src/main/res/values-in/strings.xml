@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Al-Nil Ulang Tahun</string>
+    <string name="tab_events">Acara</string>
+    <string name="tab_cards">Kartu</string>
+    <string name="tab_settings">Pengaturan</string>
+    <string name="next_event">Berikutnya</string>
+    <string name="add_birthday">Tambah</string>
+    <string name="greet_btn">Ucapkan</string>
+</resources>

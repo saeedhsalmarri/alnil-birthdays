@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Al-Nil Дни рождения</string>
+    <string name="tab_events">События</string>
+    <string name="tab_cards">Открытки</string>
+    <string name="tab_settings">Настройки</string>
+    <string name="next_event">Ближайший</string>
+    <string name="add_birthday">Добавить</string>
+    <string name="greet_btn">Поздравить</string>
+</resources>

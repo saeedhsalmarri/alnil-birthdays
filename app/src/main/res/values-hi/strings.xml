@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">अल-नील जन्मदिन</string>
+    <string name="tab_events">आयोजन</string>
+    <string name="tab_cards">कार्ड</string>
+    <string name="tab_settings">सेटिंग्स</string>
+    <string name="next_event">अगला जन्मदिन</string>
+    <string name="add_birthday">जन्मदिन जोड़ें</string>
+    <string name="greet_btn">शुभकामना</string>
+</resources>

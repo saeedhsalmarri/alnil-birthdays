@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">النيل لأعياد الميلاد</string>
+    <string name="tab_events">المناسبات</string>
+    <string name="tab_cards">البطاقات</string>
+    <string name="tab_settings">الإعدادات</string>
+    <string name="next_event">المناسبة القادمة</string>
+    <string name="add_birthday">إضافة عيد ميلاد</string>
+    <string name="greet_btn">تهنئة</string>
+</resources>

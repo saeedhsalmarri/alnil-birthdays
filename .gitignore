@@ -1,0 +1,23 @@
+# Signing keystores & secrets (NEVER commit)
+*.jks
+*.keystore
+keystore.properties
+
+# Gradle & build outputs
+.gradle/
+.kotlin/
+build/
+app/build/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Local / IDE files
+local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+.externalNativeBuild/
+.cxx/

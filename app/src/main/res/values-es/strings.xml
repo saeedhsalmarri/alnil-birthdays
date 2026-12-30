@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Al-Nil Cumpleaños</string>
+    <string name="tab_events">Eventos</string>
+    <string name="tab_cards">Tarjetas</string>
+    <string name="tab_settings">Ajustes</string>
+    <string name="next_event">Próximo</string>
+    <string name="add_birthday">Añadir</string>
+    <string name="greet_btn">Felicitar</string>
+</resources>

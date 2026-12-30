@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">النيل سالگرہ</string>
+    <string name="tab_events">تقریبات</string>
+    <string name="tab_cards">کارڈز</string>
+    <string name="tab_settings">ترتیبات</string>
+    <string name="next_event">اگلی سالگرہ</string>
+    <string name="add_birthday">سالگرہ شامل کریں</string>
+    <string name="greet_btn">مبارکباد</string>
+</resources>

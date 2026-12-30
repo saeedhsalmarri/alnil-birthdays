@@ -1,0 +1,809 @@
+package com.alnil.birthdays
+
+import android.Manifest
+import android.app.*
+import android.content.*
+import android.graphics.*
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.MediaStore
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.*
+import androidx.core.app.NotificationCompat
+import androidx.core.content.FileProvider
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.action.actionStartActivity
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.updateAll
+import androidx.glance.background
+import androidx.glance.layout.Alignment as GlanceAlignment
+import androidx.glance.layout.Column as GlanceColumn
+import androidx.glance.layout.Spacer as GlanceSpacer
+import androidx.glance.layout.fillMaxSize as glanceFillMaxSize
+import androidx.glance.layout.height as glanceHeight
+import androidx.glance.layout.padding as glancePadding
+import androidx.glance.text.FontWeight as GlanceFontWeight
+import androidx.glance.text.Text as GlanceText
+import androidx.glance.text.TextStyle as GlanceTextStyle
+import androidx.glance.unit.ColorProvider
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.io.File
+import java.io.FileOutputStream
+import java.time.*
+import java.time.temporal.ChronoUnit
+import java.util.Locale
+import java.util.UUID
+
+/* ==================== النماذج ومحرك العد التنازلي ==================== */
+
+enum class Gender { MALE, FEMALE }
+
+enum class CardLang(val flag: String, val label: String) {
+    AR("🇦🇪", "عربي"),
+    EN("🇬🇧", "English"),
+    FIL("🇵🇭", "Filipino")
+}
+
+data class BirthdayEvent(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String,
+    val year: Int,
+    val month: Int,
+    val day: Int,
+    val gender: Gender = Gender.MALE,
+    val cardLang: CardLang = detectLanguage(name),
+    val remindDayBefore: Boolean = true,
+    val remindOnDay: Boolean = true
+) {
+    fun nextOccurrence(now: LocalDate = LocalDate.now()): LocalDate {
+        var target = safeDate(now.year, month, day)
+        if (target.isBefore(now)) target = safeDate(now.year + 1, month, day)
+        return target
+    }
+
+    fun daysRemaining(now: LocalDate = LocalDate.now()): Long =
+        ChronoUnit.DAYS.between(now, nextOccurrence(now))
+
+    fun turningAge(now: LocalDate = LocalDate.now()): Int =
+        (nextOccurrence(now).year - year).coerceAtLeast(1)
+
+    fun countdownParts(): CountdownQuad {
+        val now = LocalDateTime.now()
+        val targetDate = nextOccurrence(now.toLocalDate())
+        if (targetDate == now.toLocalDate()) return CountdownQuad(0, 0, 0, 0)
+        val totalSec = ChronoUnit.SECONDS.between(now, targetDate.atStartOfDay()).coerceAtLeast(0)
+        return CountdownQuad(
+            days = totalSec / 86400,
+            hours = (totalSec % 86400) / 3600,
+            mins = (totalSec % 3600) / 60,
+            secs = totalSec % 60
+        )
+    }
+
+    private fun safeDate(y: Int, m: Int, d: Int): LocalDate {
+        val ym = YearMonth.of(y, m.coerceIn(1, 12))
+        return LocalDate.of(y, ym.monthValue, d.coerceIn(1, ym.lengthOfMonth()))
+    }
+}
+
+data class CountdownQuad(val days: Long, val hours: Long, val mins: Long, val secs: Long)
+
+fun detectLanguage(name: String): CardLang {
+    if (name.any { it in '\u0600'..'\u06FF' }) return CardLang.AR
+    val lower = name.lowercase(Locale.ROOT)
+    val filHints = listOf(
+        "santos", "reyes", "cruz", "bautista", "garcia",
+        "mendoza", "villanueva", "delos", "ramos", "aquino", "marisol", "jayson"
+    )
+    if (filHints.any { lower.contains(it) }) return CardLang.FIL
+    return CardLang.EN
+}
+
+/* ==================== التخزين المحلي ==================== */
+
+class EventRepository(context: Context) {
+    private val prefs = context.getSharedPreferences("alnil_birthdays_prefs", Context.MODE_PRIVATE)
+    private val gson = Gson()
+
+    fun loadEvents(): List<BirthdayEvent> {
+        val json = prefs.getString("events", null) ?: return defaultEvents()
+        val type = object : TypeToken<List<BirthdayEvent>>() {}.type
+        return runCatching { gson.fromJson<List<BirthdayEvent>>(json, type) }.getOrElse { defaultEvents() }
+    }
+
+    fun saveEvents(list: List<BirthdayEvent>) {
+        prefs.edit().putString("events", gson.toJson(list)).apply()
+    }
+
+    fun getColumns(): Int = prefs.getInt("columns", 2)
+    fun setColumns(cols: Int) = prefs.edit().putInt("columns", cols).apply()
+
+    fun getThemeIndex(): Int = prefs.getInt("theme_idx", 0)
+    fun setThemeIndex(idx: Int) = prefs.edit().putInt("theme_idx", idx).apply()
+
+    private fun defaultEvents() = listOf(
+        BirthdayEvent(name = "أحمد المنصوري", year = 1998, month = 1, day = 15, gender = Gender.MALE, cardLang = CardLang.AR),
+        BirthdayEvent(name = "Sofia Miller", year = 2001, month = 2, day = 20, gender = Gender.FEMALE, cardLang = CardLang.EN),
+        BirthdayEvent(name = "Maria Santos", year = 1999, month = 3, day = 10, gender = Gender.FEMALE, cardLang = CardLang.FIL)
+    )
+}
+
+/* ==================== منبهات التذكير بنغمة إشعارات الهاتف ==================== */
+
+object ReminderScheduler {
+    const val CHANNEL_ID = "alnil_birthday_reminders"
+
+    fun ensureChannel(context: Context) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        if (nm.getNotificationChannel(CHANNEL_ID) != null) return
+        val defaultTone = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        val audioAttr = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            "تذكيرات النيل لأعياد الميلاد",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "تنبيه قبل الموعد بيوم وفي يوم المناسبة بنغمة إشعارات الهاتف"
+            setSound(defaultTone, audioAttr)
+            enableVibration(true)
+        }
+        nm.createNotificationChannel(channel)
+    }
+
+    fun openSystemToneSettings(context: Context) {
+        ensureChannel(context)
+        val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            putExtra(Settings.EXTRA_CHANNEL_ID, CHANNEL_ID)
+        }
+        context.startActivity(intent)
+    }
+
+    fun schedule(context: Context, event: BirthdayEvent) {
+        ensureChannel(context)
+        val am = context.getSystemService(AlarmManager::class.java)
+        val next = event.nextOccurrence()
+        if (event.remindDayBefore) {
+            val t = next.minusDays(1).atTime(9, 0)
+            if (t.isAfter(LocalDateTime.now())) setExact(context, am, event, t, true)
+        }
+        if (event.remindOnDay) {
+            val t = next.atTime(9, 0)
+            if (t.isAfter(LocalDateTime.now())) setExact(context, am, event, t, false)
+        }
+    }
+
+    private fun setExact(context: Context, am: AlarmManager, ev: BirthdayEvent, trigger: LocalDateTime, dayBefore: Boolean) {
+        val millis = trigger.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val reqCode = (ev.id.hashCode() * 31) + if (dayBefore) 1 else 2
+        val intent = Intent(context, ReminderReceiver::class.java).apply {
+            putExtra("name", ev.name)
+            putExtra("age", ev.turningAge())
+            putExtra("dayBefore", dayBefore)
+            putExtra("gender", ev.gender.name)
+        }
+        val pi = PendingIntent.getBroadcast(
+            context, reqCode, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pi)
+        } else {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pi)
+        }
+    }
+}
+
+class ReminderReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        ReminderScheduler.ensureChannel(context)
+        val name = intent.getStringExtra("name") ?: return
+        val age = intent.getIntExtra("age", 1)
+        val dayBefore = intent.getBooleanExtra("dayBefore", true)
+        val isFemale = intent.getStringExtra("gender") == Gender.FEMALE.name
+
+        val title = if (dayBefore) "⏰ تذكير قبل بيوم: عيد ميلاد $name غداً!" else "🎂 اليوم عيد ميلاد $name!"
+        val verb = if (isFemale) "تُتم" else "يُتم"
+        val body = "$name $verb $age عاماً — اضغط لإرسال بطاقة التهنئة."
+
+        val openApp = PendingIntent.getActivity(
+            context, name.hashCode(),
+            Intent(context, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notif = NotificationCompat.Builder(context, ReminderScheduler.CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_launcher)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(openApp)
+            .build()
+        context.getSystemService(NotificationManager::class.java)
+            .notify(name.hashCode() + if (dayBefore) 1 else 2, notif)
+    }
+}
+
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+            EventRepository(context).loadEvents().forEach { ReminderScheduler.schedule(context, it) }
+        }
+    }
+}
+
+/* ==================== استوديو بطاقات التهنئة (12 تصميماً × 3 لغات) ==================== */
+
+data class CardDesign(
+    val id: Int,
+    val name: String,
+    val startColor: Int,
+    val endColor: Int,
+    val accentColor: Int,
+    val emoji: String
+)
+
+object CardStudioEngine {
+    val designs = listOf(
+        CardDesign(1, "النيل الملكي", 0xFF0A2463.toInt(), 0xFF1E88E5.toInt(), 0xFFFFD54F.toInt(), "🎂"),
+        CardDesign(2, "ذهبي فاخر", 0xFF1C1917.toInt(), 0xFF44403C.toInt(), 0xFFF59E0B.toInt(), "👑"),
+        CardDesign(3, "وردي مخملي", 0xFF831843.toInt(), 0xFFEC4899.toInt(), 0xFFFDE68A.toInt(), "🌸"),
+        CardDesign(4, "زمردي أنيق", 0xFF064E3B.toInt(), 0xFF10B981.toInt(), 0xFFA7F3D0.toInt(), "✨"),
+        CardDesign(5, "غروب دافئ", 0xFF7C2D12.toInt(), 0xFFF97316.toInt(), 0xFFFEF08A.toInt(), "🎉"),
+        CardDesign(6, "بنفسجي ليلي", 0xFF312E81.toInt(), 0xFF7C3AED.toInt(), 0xFFDDD6FE.toInt(), "🎈"),
+        CardDesign(7, "تركواز بحري", 0xFF134E4A.toInt(), 0xFF14B8A6.toInt(), 0xFFCCFBF1.toInt(), "🎁"),
+        CardDesign(8, "قرمزي احتفالي", 0xFF7F1D1D.toInt(), 0xFFEF4444.toInt(), 0xFFFECACA.toInt(), "🎊"),
+        CardDesign(9, "لؤلؤي ناعم", 0xFF334155.toInt(), 0xFF64748B.toInt(), 0xFFE2E8F0.toInt(), "💐"),
+        CardDesign(10, "سماء الفجر", 0xFF1E3A8A.toInt(), 0xFF38BDF8.toInt(), 0xFFE0F2FE.toInt(), "🌟"),
+        CardDesign(11, "لافندر حالم", 0xFF581C87.toInt(), 0xFFC084FC.toInt(), 0xFFFAE8FF.toInt(), "🦋"),
+        CardDesign(12, "كلاسيك فحمي", 0xFF0F172A.toInt(), 0xFF334155.toInt(), 0xFF38BDF8.toInt(), "🥂")
+    )
+
+    fun defaultMessage(lang: CardLang, gender: Gender): String = when (lang) {
+        CardLang.AR -> if (gender == Gender.FEMALE)
+            "كل عام وأنتِ بألف خير، أتمنى لكِ عاماً مليئاً بالسعادة والنجاح وتحقيق الأمنيات"
+        else
+            "كل عام وأنت بألف خير، أتمنى لك عاماً مليئاً بالصحة والسعادة والتوفيق الدائم"
+        CardLang.EN ->
+            "Wishing you a wonderful birthday filled with joy, good health, and unforgettable moments!"
+        CardLang.FIL ->
+            "Maligayang Kaarawan! Nawa'y pagpalain ka ng masayang taon, mabuting kalusugan, at tagumpay!"
+    }
+
+    fun renderBitmap(ev: BirthdayEvent, design: CardDesign, lang: CardLang, msg: String): Bitmap {
+        val size = 1080
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+
+        val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(0f, 0f, size.toFloat(), size.toFloat(), design.startColor, design.endColor, Shader.TileMode.CLAMP)
+        }
+        c.drawRect(0f, 0f, size.toFloat(), size.toFloat(), bg)
+
+        val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = design.accentColor
+            style = Paint.Style.STROKE
+            strokeWidth = 6f
+            alpha = 185
+        }
+        c.drawRoundRect(RectF(48f, 48f, size - 48f, size - 48f), 48f, 48f, border)
+
+        val headline = when (lang) {
+            CardLang.AR -> "عيد ميلاد سعيد"
+            CardLang.EN -> "Happy Birthday!"
+            CardLang.FIL -> "Maligayang Kaarawan!"
+        }
+        val age = ev.turningAge()
+        val ageLine = when (lang) {
+            CardLang.AR -> if (ev.gender == Gender.FEMALE) "تُتم $age عاماً" else "يُتم $age عاماً"
+            CardLang.EN -> "Turning $age Today!"
+            CardLang.FIL -> "Ika-$age Kaarawan!"
+        }
+        val footer = when (lang) {
+            CardLang.AR -> "مع أطيب التمنيات • النيل لأعياد الميلاد"
+            CardLang.EN -> "With warmest wishes • Al-Nil Birthdays"
+            CardLang.FIL -> "Mula sa puso • Al-Nil Birthdays"
+        }
+
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            color = Color.WHITE
+        }
+        p.textSize = 120f; c.drawText(design.emoji, size / 2f, 230f, p)
+        p.color = design.accentColor; p.textSize = 68f; p.isFakeBoldText = true; c.drawText(headline, size / 2f, 350f, p)
+        p.color = Color.WHITE; p.textSize = 84f; c.drawText(ev.name, size / 2f, 490f, p)
+        p.color = design.accentColor; p.textSize = 46f; c.drawText("★  $ageLine  ★", size / 2f, 585f, p)
+        p.color = Color.WHITE; p.isFakeBoldText = false; p.textSize = 40f
+        drawWrappedText(c, msg, size / 2f, 690f, size - 180f, p)
+        p.alpha = 195; p.textSize = 30f; c.drawText(footer, size / 2f, size - 95f, p)
+        return bmp
+    }
+
+    private fun drawWrappedText(c: Canvas, text: String, cx: Float, startY: Float, maxW: Float, p: Paint) {
+        var line = ""
+        var y = startY
+        for (w in text.split(" ")) {
+            val test = if (line.isEmpty()) w else "$line $w"
+            if (p.measureText(test) > maxW && line.isNotEmpty()) {
+                c.drawText(line, cx, y, p); line = w; y += 56f
+            } else line = test
+        }
+        if (line.isNotEmpty()) c.drawText(line, cx, y, p)
+    }
+
+    fun saveInsideApp(context: Context, bmp: Bitmap, ev: BirthdayEvent, lang: CardLang): File {
+        val dir = File(context.filesDir, "saved_cards").apply { mkdirs() }
+        val file = File(dir, "card_${ev.id}_${lang.name}_${System.currentTimeMillis()}.png")
+        FileOutputStream(file).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        return file
+    }
+
+    fun saveToGallery(context: Context, bmp: Bitmap, title: String): Uri? {
+        val cv = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, "AlNil_${title}_${System.currentTimeMillis()}.png")
+            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/AlNilBirthdays")
+            }
+        }
+        val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv)
+        uri?.let { context.contentResolver.openOutputStream(it)?.use { out -> bmp.compress(Bitmap.CompressFormat.PNG, 100, out) } }
+        return uri
+    }
+
+    fun shareCard(context: Context, bmp: Bitmap, caption: String, whatsappOnly: Boolean) {
+        val dir = File(context.cacheDir, "shared_cards").apply { mkdirs() }
+        val file = File(dir, "alnil_share.png")
+        FileOutputStream(file).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
+
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_TEXT, caption)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (whatsappOnly) setPackage("com.whatsapp")
+        }
+        try {
+            context.startActivity(Intent.createChooser(intent, "مشاركة بطاقة التهنئة"))
+        } catch (_: ActivityNotFoundException) {
+            intent.setPackage(null)
+            context.startActivity(Intent.createChooser(intent, "مشاركة بطاقة التهنئة"))
+        }
+    }
+}
+
+/* ==================== الـ 4 ودجت الأصلية لشاشة الهاتف ==================== */
+
+abstract class BaseAlNilWidget(private val mode: Int) : GlanceAppWidget() {
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val events = EventRepository(context).loadEvents().sortedBy { it.daysRemaining() }
+        provideContent { WidgetBody(events, mode) }
+    }
+}
+
+@Composable
+private fun WidgetBody(events: List<BirthdayEvent>, mode: Int) {
+    val next = events.firstOrNull()
+    GlanceColumn(
+        modifier = GlanceModifier.glanceFillMaxSize()
+            .background(ComposeColor(0xFF0E2A5C))
+            .clickable(actionStartActivity<MainActivity>())
+            .glancePadding(12.dp),
+        verticalAlignment = GlanceAlignment.CenterVertically
+    ) {
+        if (next == null) {
+            GlanceText("🎂 النيل لأعياد الميلاد", style = GlanceTextStyle(color = ColorProvider(ComposeColor.White)))
+            return@GlanceColumn
+        }
+        when (mode) {
+            1 -> {
+                GlanceText("🎂 ${next.name}", style = GlanceTextStyle(color = ColorProvider(ComposeColor.White), fontWeight = GlanceFontWeight.Bold, fontSize = 14.sp))
+                GlanceText("متبقي ${next.daysRemaining()} يوم", style = GlanceTextStyle(color = ColorProvider(ComposeColor(0xFFFFD54F)), fontSize = 12.sp))
+            }
+            2 -> {
+                GlanceText("المناسبة القادمة", style = GlanceTextStyle(color = ColorProvider(ComposeColor(0xFF93C5FD)), fontSize = 11.sp))
+                GlanceText("🎂 ${next.name}", style = GlanceTextStyle(color = ColorProvider(ComposeColor.White), fontWeight = GlanceFontWeight.Bold, fontSize = 16.sp))
+                GlanceText("${next.daysRemaining()} يوم", style = GlanceTextStyle(color = ColorProvider(ComposeColor(0xFFFFD54F)), fontWeight = GlanceFontWeight.Bold, fontSize = 22.sp))
+            }
+            3 -> {
+                val q = next.countdownParts()
+                GlanceText("النيل • ${next.name}", style = GlanceTextStyle(color = ColorProvider(ComposeColor.White), fontWeight = GlanceFontWeight.Bold, fontSize = 15.sp))
+                GlanceSpacer(GlanceModifier.glanceHeight(6.dp))
+                GlanceText("${q.days}d  |  ${q.hours}h  |  ${q.mins}m", style = GlanceTextStyle(color = ColorProvider(ComposeColor(0xFFFFD54F)), fontWeight = GlanceFontWeight.Bold, fontSize = 16.sp))
+            }
+            else -> {
+                GlanceText("🎂 القادمون في النيل", style = GlanceTextStyle(color = ColorProvider(ComposeColor(0xFFFFD54F)), fontWeight = GlanceFontWeight.Bold, fontSize = 14.sp))
+                GlanceSpacer(GlanceModifier.glanceHeight(6.dp))
+                events.take(4).forEach { ev ->
+                    GlanceText("• ${ev.name} — ${ev.daysRemaining()} يوم", style = GlanceTextStyle(color = ColorProvider(ComposeColor.White), fontSize = 13.sp))
+                    GlanceSpacer(GlanceModifier.glanceHeight(4.dp))
+                }
+            }
+        }
+    }
+}
+
+class WidgetCompact : BaseAlNilWidget(1)
+class WidgetCard : BaseAlNilWidget(2)
+class WidgetCountdown : BaseAlNilWidget(3)
+class WidgetList : BaseAlNilWidget(4)
+
+class WidgetCompactReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget = WidgetCompact() }
+class WidgetCardReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget = WidgetCard() }
+class WidgetCountdownReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget = WidgetCountdown() }
+class WidgetListReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget = WidgetList() }
+
+suspend fun refreshAllWidgets(context: Context) {
+    runCatching { WidgetCompact().updateAll(context) }
+    runCatching { WidgetCard().updateAll(context) }
+    runCatching { WidgetCountdown().updateAll(context) }
+    runCatching { WidgetList().updateAll(context) }
+}
+
+/* ==================== واجهة المستخدم الرئيسية ==================== */
+
+private val appPalettes = listOf(
+    ComposeColor(0xFF0284C7), ComposeColor(0xFF4F46E5), ComposeColor(0xFF059669),
+    ComposeColor(0xFFD97706), ComposeColor(0xFFDB2777), ComposeColor(0xFF7C3AED),
+    ComposeColor(0xFF0D9488), ComposeColor(0xFFDC2626), ComposeColor(0xFF2563EB),
+    ComposeColor(0xFF475569)
+)
+
+class MainActivity : ComponentActivity() {
+    private val notifLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        ReminderScheduler.ensureChannel(this)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        setContent { AlNilAppRoot() }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AlNilAppRoot() {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val repo = remember { EventRepository(ctx) }
+    var events by remember { mutableStateOf(repo.loadEvents().sortedBy { it.daysRemaining() }) }
+    var columns by remember { mutableIntStateOf(repo.getColumns()) }
+    var themeIdx by remember { mutableIntStateOf(repo.getThemeIndex()) }
+    var tab by remember { mutableIntStateOf(0) }
+    var showAdd by remember { mutableStateOf(false) }
+    var cardTarget by remember { mutableStateOf<BirthdayEvent?>(null) }
+
+    val primary = appPalettes[themeIdx.coerceIn(0, appPalettes.lastIndex)]
+    val scheme = if (isSystemInDarkTheme()) darkColorScheme(primary = primary) else lightColorScheme(primary = primary)
+
+    MaterialTheme(colorScheme = scheme) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text("🎂 ${stringResource(R.string.app_name)}", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    actions = {
+                        IconButton(onClick = {
+                            columns = if (columns == 1) 2 else 1
+                            repo.setColumns(columns)
+                        }) {
+                            Icon(if (columns == 2) Icons.Default.ViewAgenda else Icons.Default.GridView, contentDescription = null)
+                        }
+                    }
+                )
+            },
+            floatingActionButton = {
+                if (tab == 0) {
+                    FloatingActionButton(onClick = { showAdd = true }) {
+                        Icon(Icons.Default.Add, contentDescription = null)
+                    }
+                }
+            },
+            bottomBar = {
+                NavigationBar {
+                    NavigationBarItem(tab == 0, { tab = 0 }, { Icon(Icons.Default.Cake, null) }, label = { Text(stringResource(R.string.tab_events)) })
+                    NavigationBarItem(tab == 1, { tab = 1 }, { Icon(Icons.Default.PhotoLibrary, null) }, label = { Text(stringResource(R.string.tab_cards)) })
+                    NavigationBarItem(tab == 2, { tab = 2 }, { Icon(Icons.Default.Settings, null) }, label = { Text(stringResource(R.string.tab_settings)) })
+                }
+            }
+        ) { pad ->
+            Box(Modifier.padding(pad).fillMaxSize()) {
+                when (tab) {
+                    0 -> EventsScreen(events, columns, onOpenCard = { cardTarget = it }, onDelete = { ev ->
+                        events = events.filterNot { it.id == ev.id }
+                        repo.saveEvents(events)
+                        scope.launch { refreshAllWidgets(ctx) }
+                    })
+                    1 -> SavedCardsScreen()
+                    2 -> SettingsScreen(
+                        themeIdx = themeIdx,
+                        columns = columns,
+                        onTheme = { themeIdx = it; repo.setThemeIndex(it) },
+                        onCols = { columns = it; repo.setColumns(it) },
+                        onToneSettings = { ReminderScheduler.openSystemToneSettings(ctx) }
+                    )
+                }
+            }
+        }
+
+        if (showAdd) {
+            AddBirthdayDialog(
+                onDismiss = { showAdd = false },
+                onSave = { ev ->
+                    val updated = (events + ev).sortedBy { it.daysRemaining() }
+                    events = updated
+                    repo.saveEvents(updated)
+                    ReminderScheduler.schedule(ctx, ev)
+                    scope.launch { refreshAllWidgets(ctx) }
+                    showAdd = false
+                }
+            )
+        }
+        cardTarget?.let { ev -> CardStudioDialog(event = ev, onDismiss = { cardTarget = null }) }
+    }
+}
+
+@Composable
+fun EventsScreen(events: List<BirthdayEvent>, columns: Int, onOpenCard: (BirthdayEvent) -> Unit, onDelete: (BirthdayEvent) -> Unit) {
+    val next = events.firstOrNull()
+    var tick by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(Unit) { while (true) { delay(1000); tick++ } }
+
+    Column(Modifier.fillMaxSize().padding(12.dp)) {
+        if (next != null) {
+            val q = remember(tick, next) { next.countdownParts() }
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("${stringResource(R.string.next_event)} • ${next.cardLang.flag}", style = MaterialTheme.typography.labelMedium)
+                    Text(next.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    val verb = if (next.gender == Gender.FEMALE) "تُتم" else "يُتم"
+                    Text("$verb ${next.turningAge()} عاماً", style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        CountdownBox(String.format(Locale.US, "%d", q.days), "يوم")
+                        CountdownBox(String.format(Locale.US, "%02d", q.hours), "ساعة")
+                        CountdownBox(String.format(Locale.US, "%02d", q.mins), "دقيقة")
+                        CountdownBox(String.format(Locale.US, "%02d", q.secs), "ثانية")
+                    }
+                }
+            }
+        }
+
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(columns),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            items(events, key = { it.id }) { ev ->
+                val days = ev.daysRemaining()
+                ElevatedCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(if (ev.gender == Gender.FEMALE) "♀️" else "♂️")
+                            Text(ev.cardLang.flag)
+                        }
+                        Text(ev.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            when (days) {
+                                0L -> "اليوم! 🎉"
+                                1L -> "غداً! تذكير قبل بيوم ⏰"
+                                else -> "متبقي $days يوم"
+                            },
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Button(
+                                onClick = { onOpenCard(ev) },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                modifier = Modifier.weight(1f)
+                            ) { Text("🎉 ${stringResource(R.string.greet_btn)}", fontSize = 12.sp) }
+                            IconButton(onClick = { onDelete(ev) }, modifier = Modifier.size(34.dp)) {
+                                Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CountdownBox(value: String, label: String) {
+    Surface(shape = RoundedCornerShape(10.dp), tonalElevation = 4.dp) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(value, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text(label, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
+fun CardStudioDialog(event: BirthdayEvent, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    var lang by remember { mutableStateOf(event.cardLang) }
+    var designIdx by remember { mutableIntStateOf(0) }
+    var msg by remember(lang) { mutableStateOf(CardStudioEngine.defaultMessage(lang, event.gender)) }
+    val bmp = remember(lang, designIdx, msg) {
+        CardStudioEngine.renderBitmap(event, CardStudioEngine.designs[designIdx], lang, msg)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("استوديو بطاقة التهنئة") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Image(bmp.asImageBitmap(), null, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CardLang.entries.forEach { l ->
+                        FilterChip(selected = lang == l, onClick = { lang = l }, label = { Text("${l.flag} ${l.label}", fontSize = 11.sp) })
+                    }
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CardStudioEngine.designs.forEachIndexed { i, d ->
+                        FilterChip(selected = designIdx == i, onClick = { designIdx = i }, label = { Text("${d.emoji} ${d.name}") })
+                    }
+                }
+                OutlinedTextField(msg, { msg = it }, label = { Text("نص التهنئة") }, modifier = Modifier.fillMaxWidth())
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { CardStudioEngine.shareCard(ctx, bmp, msg, true) }, modifier = Modifier.weight(1f)) { Text("واتساب") }
+                    OutlinedButton(onClick = { CardStudioEngine.shareCard(ctx, bmp, msg, false) }, modifier = Modifier.weight(1f)) { Text("مشاركة") }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        CardStudioEngine.saveInsideApp(ctx, bmp, event, lang)
+                        Toast.makeText(ctx, "تم تخزين البطاقة داخل التطبيق", Toast.LENGTH_SHORT).show()
+                    }, modifier = Modifier.weight(1f)) { Text("تخزين") }
+                    OutlinedButton(onClick = {
+                        CardStudioEngine.saveToGallery(ctx, bmp, event.name)
+                        Toast.makeText(ctx, "تم حفظ الصورة في المعرض", Toast.LENGTH_SHORT).show()
+                    }, modifier = Modifier.weight(1f)) { Text("للمعرض") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } }
+    )
+}
+
+@Composable
+fun SavedCardsScreen() {
+    val ctx = LocalContext.current
+    var files by remember { mutableStateOf(File(ctx.filesDir, "saved_cards").listFiles()?.sortedByDescending { it.lastModified() } ?: emptyList()) }
+    if (files.isEmpty()) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("لا توجد بطاقات محفوظة بعد") }
+    } else {
+        LazyVerticalGrid(GridCells.Fixed(2), contentPadding = PaddingValues(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(files, key = { it.absolutePath }) { f ->
+                val bmp = remember(f) { BitmapFactory.decodeFile(f.absolutePath) }
+                ElevatedCard {
+                    Column(Modifier.padding(8.dp)) {
+                        bmp?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp))) }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            IconButton(onClick = { bmp?.let { CardStudioEngine.shareCard(ctx, it, "🎂", false) } }) { Icon(Icons.Default.Share, null) }
+                            IconButton(onClick = { f.delete(); files = files.filterNot { it == f } }) { Icon(Icons.Default.Delete, null) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsScreen(themeIdx: Int, columns: Int, onTheme: (Int) -> Unit, onCols: (Int) -> Unit, onToneSettings: () -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("لوحات الألوان (10 ألوان)", fontWeight = FontWeight.Bold)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            appPalettes.forEachIndexed { i, c ->
+                Box(Modifier.size(40.dp).clip(CircleShape).background(c)
+                    .border(if (i == themeIdx) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                    .clickable { onTheme(i) })
+            }
+        }
+        Text("ترتيب العرض في الرئيسية", fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FilterChip(columns == 1, { onCols(1) }, { Text("عمود 1") })
+            FilterChip(columns == 2, { onCols(2) }, { Text("عمودين") })
+        }
+        Text("نغمة التذكير والنظام", fontWeight = FontWeight.Bold)
+        Button(onClick = onToneSettings) { Text("🔔 اختيار نغمة التذكير من نغمات الهاتف") }
+        Text("الوضع الداكن والفاتح ولغة التطبيق يتبعان إعدادات هاتفك تلقائياً.", style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+fun AddBirthdayDialog(onDismiss: () -> Unit, onSave: (BirthdayEvent) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var year by remember { mutableStateOf("1995") }
+    var month by remember { mutableStateOf("1") }
+    var day by remember { mutableStateOf("15") }
+    var gender by remember { mutableStateOf(Gender.MALE) }
+    var cardLang by remember { mutableStateOf(CardLang.AR) }
+    var dayBefore by remember { mutableStateOf(true) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.add_birthday)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(name, { name = it; cardLang = detectLanguage(it) }, label = { Text("الاسم") }, modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(day, { day = it }, label = { Text("اليوم") }, modifier = Modifier.weight(1f))
+                    OutlinedTextField(month, { month = it }, label = { Text("الشهر") }, modifier = Modifier.weight(1f))
+                    OutlinedTextField(year, { year = it }, label = { Text("السنة") }, modifier = Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(gender == Gender.MALE, { gender = Gender.MALE }, { Text("♂️ ذكر") })
+                    FilterChip(gender == Gender.FEMALE, { gender = Gender.FEMALE }, { Text("♀️ أنثى") })
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CardLang.entries.forEach { l ->
+                        FilterChip(cardLang == l, { cardLang = l }, { Text("${l.flag} ${l.label}", fontSize = 11.sp) })
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(dayBefore, { dayBefore = it })
+                    Text("تذكير قبل الموعد بيوم ⏰")
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                if (name.isNotBlank()) {
+                    onSave(BirthdayEvent(
+                        name = name.trim(),
+                        year = year.toIntOrNull() ?: 1995,
+                        month = month.toIntOrNull() ?: 1,
+                        day = day.toIntOrNull() ?: 1,
+                        gender = gender,
+                        cardLang = cardLang,
+                        remindDayBefore = dayBefore
+                    ))
+                }
+            }) { Text("حفظ") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } }
+    )
+}

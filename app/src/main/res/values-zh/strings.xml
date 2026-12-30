@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">尼罗河生日提醒</string>
+    <string name="tab_events">纪念日</string>
+    <string name="tab_cards">贺卡</string>
+    <string name="tab_settings">设置</string>
+    <string name="next_event">下一个生日</string>
+    <string name="add_birthday">添加生日</string>
+    <string name="greet_btn">祝福</string>
+</resources>
