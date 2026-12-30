@@ -33,6 +33,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.app.NotificationCompat
 import androidx.core.content.FileProvider
 import androidx.glance.GlanceId
@@ -537,9 +539,9 @@ fun AlNilAppRoot() {
             },
             bottomBar = {
                 NavigationBar {
-                    NavigationBarItem(tab == 0, { tab = 0 }, { Icon(Icons.Default.Cake, null) }, label = { Text(stringResource(R.string.tab_events)) })
-                    NavigationBarItem(tab == 1, { tab = 1 }, { Icon(Icons.Default.PhotoLibrary, null) }, label = { Text(stringResource(R.string.tab_cards)) })
-                    NavigationBarItem(tab == 2, { tab = 2 }, { Icon(Icons.Default.Settings, null) }, label = { Text(stringResource(R.string.tab_settings)) })
+                    NavigationBarItem(tab == 0, { tab = 0 }, { Icon(Icons.Default.Cake, null) }, label = { Text(stringResource(R.string.tab_events), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
+                    NavigationBarItem(tab == 1, { tab = 1 }, { Icon(Icons.Default.PhotoLibrary, null) }, label = { Text(stringResource(R.string.tab_cards), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
+                    NavigationBarItem(tab == 2, { tab = 2 }, { Icon(Icons.Default.Settings, null) }, label = { Text(stringResource(R.string.tab_settings), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
                 }
             }
         ) { pad ->
@@ -593,16 +595,16 @@ fun EventsScreen(events: List<BirthdayEvent>, columns: Int, onOpenCard: (Birthda
                 modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
             ) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("${stringResource(R.string.next_event)} • ${next.cardLang.flag}", style = MaterialTheme.typography.labelMedium)
-                    Text(next.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text("${stringResource(R.string.next_event)} • ${next.cardLang.flag}", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(next.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val verb = if (next.gender == Gender.FEMALE) "تُتم" else "يُتم"
-                    Text("$verb ${next.turningAge()} عاماً", style = MaterialTheme.typography.bodyMedium)
+                    Text("$verb ${next.turningAge()} عاماً", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(10.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        CountdownBox(String.format(Locale.US, "%d", q.days), "يوم")
-                        CountdownBox(String.format(Locale.US, "%02d", q.hours), "ساعة")
-                        CountdownBox(String.format(Locale.US, "%02d", q.mins), "دقيقة")
-                        CountdownBox(String.format(Locale.US, "%02d", q.secs), "ثانية")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CountdownBox(String.format(Locale.US, "%d", q.days), "يوم", Modifier.weight(1f))
+                        CountdownBox(String.format(Locale.US, "%02d", q.hours), "ساعة", Modifier.weight(1f))
+                        CountdownBox(String.format(Locale.US, "%02d", q.mins), "دقيقة", Modifier.weight(1f))
+                        CountdownBox(String.format(Locale.US, "%02d", q.secs), "ثانية", Modifier.weight(1f))
                     }
                 }
             }
@@ -630,7 +632,9 @@ fun EventsScreen(events: List<BirthdayEvent>, columns: Int, onOpenCard: (Birthda
                                 else -> "متبقي $days يوم"
                             },
                             color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.bodySmall
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -638,7 +642,15 @@ fun EventsScreen(events: List<BirthdayEvent>, columns: Int, onOpenCard: (Birthda
                                 onClick = { onOpenCard(ev) },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                                 modifier = Modifier.weight(1f)
-                            ) { Text("🎉 ${stringResource(R.string.greet_btn)}", fontSize = 12.sp) }
+                            ) {
+                                Text(
+                                    "🎉 ${stringResource(R.string.greet_btn)}",
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                             IconButton(onClick = { onDelete(ev) }, modifier = Modifier.size(34.dp)) {
                                 Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                             }
@@ -651,15 +663,16 @@ fun EventsScreen(events: List<BirthdayEvent>, columns: Int, onOpenCard: (Birthda
 }
 
 @Composable
-private fun CountdownBox(value: String, label: String) {
-    Surface(shape = RoundedCornerShape(10.dp), tonalElevation = 4.dp) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(value, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Text(label, fontSize = 11.sp)
+private fun CountdownBox(value: String, label: String, modifier: Modifier = Modifier) {
+    Surface(shape = RoundedCornerShape(10.dp), tonalElevation = 4.dp, modifier = modifier) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(value, fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1, softWrap = false)
+            Text(label, fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CardStudioDialog(event: BirthdayEvent, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
@@ -670,41 +683,140 @@ fun CardStudioDialog(event: BirthdayEvent, onDismiss: () -> Unit) {
         CardStudioEngine.renderBitmap(event, CardStudioEngine.designs[designIdx], lang, msg)
     }
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        title = { Text("استوديو بطاقة التهنئة") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Image(bmp.asImageBitmap(), null, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    CardLang.entries.forEach { l ->
-                        FilterChip(selected = lang == l, onClick = { lang = l }, label = { Text("${l.flag} ${l.label}", fontSize = 11.sp) })
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Scaffold(
+                topBar = {
+                    TopAppBar(
+                        title = {
+                            Text(
+                                "استوديو بطاقة التهنئة",
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        navigationIcon = {
+                            IconButton(onClick = onDismiss) {
+                                Icon(Icons.Default.Close, contentDescription = "إغلاق")
+                            }
+                        }
+                    )
+                }
+            ) { pad ->
+                Column(
+                    Modifier
+                        .padding(pad)
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Image(
+                        bmp.asImageBitmap(),
+                        null,
+                        Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                    )
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CardLang.entries.forEach { l ->
+                            FilterChip(
+                                selected = lang == l,
+                                onClick = { lang = l },
+                                label = {
+                                    Text(
+                                        "${l.flag} ${l.label}",
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            )
+                        }
                     }
-                }
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    CardStudioEngine.designs.forEachIndexed { i, d ->
-                        FilterChip(selected = designIdx == i, onClick = { designIdx = i }, label = { Text("${d.emoji} ${d.name}") })
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CardStudioEngine.designs.forEachIndexed { i, d ->
+                            FilterChip(
+                                selected = designIdx == i,
+                                onClick = { designIdx = i },
+                                label = {
+                                    Text(
+                                        "${d.emoji} ${d.name}",
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            )
+                        }
                     }
-                }
-                OutlinedTextField(msg, { msg = it }, label = { Text("نص التهنئة") }, modifier = Modifier.fillMaxWidth())
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { CardStudioEngine.shareCard(ctx, bmp, msg, true) }, modifier = Modifier.weight(1f)) { Text("واتساب") }
-                    OutlinedButton(onClick = { CardStudioEngine.shareCard(ctx, bmp, msg, false) }, modifier = Modifier.weight(1f)) { Text("مشاركة") }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = {
-                        CardStudioEngine.saveInsideApp(ctx, bmp, event, lang)
-                        Toast.makeText(ctx, "تم تخزين البطاقة داخل التطبيق", Toast.LENGTH_SHORT).show()
-                    }, modifier = Modifier.weight(1f)) { Text("تخزين") }
-                    OutlinedButton(onClick = {
-                        CardStudioEngine.saveToGallery(ctx, bmp, event.name)
-                        Toast.makeText(ctx, "تم حفظ الصورة في المعرض", Toast.LENGTH_SHORT).show()
-                    }, modifier = Modifier.weight(1f)) { Text("للمعرض") }
+                    OutlinedTextField(
+                        value = msg,
+                        onValueChange = { msg = it },
+                        label = { Text("نص التهنئة", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        minLines = 2,
+                        maxLines = 4,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = { CardStudioEngine.shareCard(ctx, bmp, msg, true) },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("واتساب", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                        }
+                        OutlinedButton(
+                            onClick = { CardStudioEngine.shareCard(ctx, bmp, msg, false) },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("مشاركة", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                CardStudioEngine.saveInsideApp(ctx, bmp, event, lang)
+                                Toast.makeText(ctx, "تم تخزين البطاقة داخل التطبيق", Toast.LENGTH_SHORT).show()
+                            },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("تخزين", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                CardStudioEngine.saveToGallery(ctx, bmp, event.name)
+                                Toast.makeText(ctx, "تم حفظ الصورة في المعرض", Toast.LENGTH_SHORT).show()
+                            },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("للمعرض", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } }
-    )
+        }
+    }
 }
 
 @Composable
@@ -743,12 +855,12 @@ fun SettingsScreen(themeIdx: Int, columns: Int, onTheme: (Int) -> Unit, onCols: 
             }
         }
         Text("ترتيب العرض في الرئيسية", fontWeight = FontWeight.Bold)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            FilterChip(columns == 1, { onCols(1) }, { Text("عمود 1") })
-            FilterChip(columns == 2, { onCols(2) }, { Text("عمودين") })
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FilterChip(columns == 1, { onCols(1) }, { Text("عمود 1", maxLines = 1, softWrap = false) })
+            FilterChip(columns == 2, { onCols(2) }, { Text("عمودين", maxLines = 1, softWrap = false) })
         }
         Text("نغمة التذكير والنظام", fontWeight = FontWeight.Bold)
-        Button(onClick = onToneSettings) { Text("🔔 اختيار نغمة التذكير من نغمات الهاتف") }
+        Button(onClick = onToneSettings) { Text("🔔 اختيار نغمة التذكير من نغمات الهاتف", maxLines = 1, overflow = TextOverflow.Ellipsis) }
         Text("الوضع الداكن والفاتح ولغة التطبيق يتبعان إعدادات هاتفك تلقائياً.", style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -765,22 +877,40 @@ fun AddBirthdayDialog(onDismiss: () -> Unit, onSave: (BirthdayEvent) -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.add_birthday)) },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.fillMaxWidth(0.94f),
+        title = { Text(stringResource(R.string.add_birthday), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it; cardLang = detectLanguage(it) }, label = { Text("الاسم") }, modifier = Modifier.fillMaxWidth())
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it; cardLang = detectLanguage(it) },
+                    label = { Text("الاسم", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(day, { day = it }, label = { Text("اليوم") }, modifier = Modifier.weight(1f))
-                    OutlinedTextField(month, { month = it }, label = { Text("الشهر") }, modifier = Modifier.weight(1f))
-                    OutlinedTextField(year, { year = it }, label = { Text("السنة") }, modifier = Modifier.weight(1f))
+                    OutlinedTextField(day, { day = it }, label = { Text("اليوم", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(month, { month = it }, label = { Text("الشهر", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(year, { year = it }, label = { Text("السنة", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }, singleLine = true, modifier = Modifier.weight(1f))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(gender == Gender.MALE, { gender = Gender.MALE }, { Text("♂️ ذكر") })
-                    FilterChip(gender == Gender.FEMALE, { gender = Gender.FEMALE }, { Text("♀️ أنثى") })
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(gender == Gender.MALE, { gender = Gender.MALE }, { Text("♂️ ذكر", maxLines = 1, softWrap = false) })
+                    FilterChip(gender == Gender.FEMALE, { gender = Gender.FEMALE }, { Text("♀️ أنثى", maxLines = 1, softWrap = false) })
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CardLang.entries.forEach { l ->
-                        FilterChip(cardLang == l, { cardLang = l }, { Text("${l.flag} ${l.label}", fontSize = 11.sp) })
+                        FilterChip(
+                            selected = cardLang == l,
+                            onClick = { cardLang = l },
+                            label = {
+                                Text(
+                                    "${l.flag} ${l.label}",
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        )
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -802,8 +932,8 @@ fun AddBirthdayDialog(onDismiss: () -> Unit, onSave: (BirthdayEvent) -> Unit) {
                         remindDayBefore = dayBefore
                     ))
                 }
-            }) { Text("حفظ") }
+            }) { Text("حفظ", maxLines = 1, softWrap = false) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text("إغلاق", maxLines = 1, softWrap = false) } }
     )
 }
