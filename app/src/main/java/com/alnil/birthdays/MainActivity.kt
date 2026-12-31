@@ -950,7 +950,8 @@ private fun PillTabButton(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
 ) {
     Surface(
         onClick = onClick,
@@ -958,11 +959,14 @@ private fun PillTabButton(
         color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
         contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
         border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
-        modifier = modifier.heightIn(min = 40.dp)
+        modifier = modifier.heightIn(min = if (compact) 36.dp else 40.dp)
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+            modifier = Modifier.padding(
+                horizontal = 14.dp,
+                vertical = if (compact) 6.dp else 8.dp
+            )
         ) {
             Text(
                 text = label,
@@ -974,7 +978,6 @@ private fun PillTabButton(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EventsScreen(
     events: List<BirthdayEvent>,
@@ -1007,14 +1010,22 @@ fun EventsScreen(
             ?: events.firstOrNull()
     }
 
-    Column(Modifier.fillMaxSize().padding(12.dp)) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+    ) {
+        /* ---------- البوستر المثبت في الأعلى (لا يتحرك عند التمرير) ---------- */
         if (hero != null) {
             val q = hero.countdownParts(now)
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp)
             ) {
-                Column(Modifier.padding(16.dp)) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                     val repeatBadge = if (hero.effectiveRepeatYearly) " • 🔁 سنوي" else ""
                     val headerText = if (hero.isCountdown) {
                         "${hero.displayEmoji} عداد تنازلي$repeatBadge"
@@ -1022,7 +1033,7 @@ fun EventsScreen(
                         "${stringResource(R.string.next_event)} • ${hero.cardLang.flag}$repeatBadge"
                     }
                     Text(headerText, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(hero.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(hero.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val subtitleText = when {
                         hero.isCountdown && q.isFinished -> "انتهى العد التنازلي ✅"
                         hero.isCountdown -> hero.formattedTargetSummary(now)
@@ -1032,8 +1043,8 @@ fun EventsScreen(
                             "$verb ${hero.turningAge(now.toLocalDate())} عاماً"
                         }
                     }
-                    Text(subtitleText, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.height(10.dp))
+                    Text(subtitleText, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(6.dp))
                     if (hero.isCountdown && q.isFinished) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
@@ -1045,11 +1056,11 @@ fun EventsScreen(
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                             )
                         }
                     } else {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             CountdownBox(String.format(Locale.US, "%d", q.days), "يوم", Modifier.weight(1f))
                             CountdownBox(String.format(Locale.US, "%02d", q.hours), "ساعة", Modifier.weight(1f))
                             CountdownBox(String.format(Locale.US, "%02d", q.mins), "دقيقة", Modifier.weight(1f))
@@ -1060,32 +1071,43 @@ fun EventsScreen(
             }
         }
 
-        FlowRow(
+        /* ---------- شريط الفلترة المثبت في سطر واحد فقط ---------- */
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 2.dp, bottom = 10.dp),
+                .horizontalScroll(rememberScrollState())
+                .padding(bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalAlignment = Alignment.CenterVertically
         ) {
             PillTabButton(
                 label = "الكل",
                 selected = filter == EventFilter.ALL,
-                onClick = { onFilterChange(EventFilter.ALL) }
+                onClick = { onFilterChange(EventFilter.ALL) },
+                compact = true
             )
             PillTabButton(
                 label = "🎂 أعياد الميلاد",
                 selected = filter == EventFilter.BIRTHDAYS,
-                onClick = { onFilterChange(EventFilter.BIRTHDAYS) }
+                onClick = { onFilterChange(EventFilter.BIRTHDAYS) },
+                compact = true
             )
             PillTabButton(
                 label = "⏳ العد التنازلي",
                 selected = filter == EventFilter.COUNTDOWNS,
-                onClick = { onFilterChange(EventFilter.COUNTDOWNS) }
+                onClick = { onFilterChange(EventFilter.COUNTDOWNS) },
+                compact = true
             )
         }
 
+        /* ---------- قائمة البطاقات القابلة للتمرير وحدها أسفل البوستر ---------- */
         if (filteredEvents.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
                 Text(
                     when (filter) {
                         EventFilter.COUNTDOWNS -> "لا توجد عدادات تنازلية بعد — اضغط + لإضافة عداد تنازلي"
@@ -1098,10 +1120,12 @@ fun EventsScreen(
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
-                contentPadding = PaddingValues(bottom = 88.dp),
+                contentPadding = PaddingValues(top = 2.dp, bottom = 88.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
             ) {
                 items(filteredEvents, key = { it.id }) { ev ->
                     val q = ev.countdownParts(now)
@@ -1240,8 +1264,8 @@ fun EventsScreen(
 @Composable
 private fun CountdownBox(value: String, label: String, modifier: Modifier = Modifier) {
     Surface(shape = RoundedCornerShape(10.dp), tonalElevation = 4.dp, modifier = modifier) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(value, fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1, softWrap = false)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(value, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, softWrap = false)
             Text(label, fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         }
     }
