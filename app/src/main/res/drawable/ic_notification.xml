@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Flame -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M12,2.2 C13.3,3.7 13.7,4.9 13.2,5.8 C12.9,6.4 12.5,6.7 12,6.7 C11.5,6.7 11.1,6.4 10.8,5.8 C10.3,4.9 10.7,3.7 12,2.2 Z" />
+    <!-- Candle -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M11.1,7.3 h1.8 v3.1 h-1.8 z" />
+    <!-- Top tier -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M8.5,10.8 h7.0 a1.2,1.2 0 0,1 1.2,1.2 v2.3 h-9.4 v-2.3 a1.2,1.2 0 0,1 1.2,-1.2 z" />
+    <!-- Bottom tier -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M5.6,15.1 h12.8 a1.4,1.4 0 0,1 1.4,1.4 v3.3 h-15.6 v-3.3 a1.4,1.4 0 0,1 1.4,-1.4 z" />
+    <!-- Base plate -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M3.5,20.5 h17.0 a0.75,0.75 0 0,1 0,1.5 h-17.0 a0.75,0.75 0 0,1 0,-1.5 z" />
+</vector>
