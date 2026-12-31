@@ -1284,15 +1284,22 @@ fun CardStudioDialog(event: BirthdayEvent, onDismiss: () -> Unit) {
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
     ) {
         Surface(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding(),
             color = MaterialTheme.colorScheme.background
         ) {
             Scaffold(
+                contentWindowInsets = WindowInsets(0),
                 topBar = {
                     TopAppBar(
+                        windowInsets = WindowInsets(0),
                         title = {
                             Text(
                                 "استوديو بطاقة التهنئة",
@@ -1307,6 +1314,66 @@ fun CardStudioDialog(event: BirthdayEvent, onDismiss: () -> Unit) {
                             }
                         }
                     )
+                },
+                bottomBar = {
+                    Surface(
+                        tonalElevation = 6.dp,
+                        color = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.fillMaxWidth()) {
+                            HorizontalDivider()
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .navigationBarsPadding()
+                                    .imePadding()
+                                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Button(
+                                    onClick = {
+                                        CardStudioEngine.saveToGallery(ctx, bmp, event.name)
+                                        Toast.makeText(ctx, "تم حفظ الصورة في المعرض", Toast.LENGTH_SHORT).show()
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = ComposeColor.White
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1.4f)
+                                        .heightIn(min = 52.dp)
+                                ) {
+                                    Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(20.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        "حفظ بالمعرض",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = onDismiss,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 52.dp)
+                                ) {
+                                    Text(
+                                        "إغلاق",
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 15.sp,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             ) { pad ->
                 Column(
@@ -1389,29 +1456,17 @@ fun CardStudioDialog(event: BirthdayEvent, onDismiss: () -> Unit) {
                             Text("مشاركة", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                CardStudioEngine.saveInsideApp(ctx, bmp, event, lang)
-                                Toast.makeText(ctx, "تم تخزين البطاقة داخل التطبيق", Toast.LENGTH_SHORT).show()
-                            },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("تخزين", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                CardStudioEngine.saveToGallery(ctx, bmp, event.name)
-                                Toast.makeText(ctx, "تم حفظ الصورة في المعرض", Toast.LENGTH_SHORT).show()
-                            },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("للمعرض", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                        }
+                    OutlinedButton(
+                        onClick = {
+                            CardStudioEngine.saveInsideApp(ctx, bmp, event, lang)
+                            Toast.makeText(ctx, "تم تخزين البطاقة داخل التطبيق", Toast.LENGTH_SHORT).show()
+                        },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("تخزين داخل التطبيق", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(12.dp))
                 }
             }
         }
@@ -1551,16 +1606,23 @@ fun AddOrEditEventDialog(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
     ) {
         Surface(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding(),
             color = MaterialTheme.colorScheme.background
         ) {
             Scaffold(
+                contentWindowInsets = WindowInsets(0),
                 topBar = {
                     Column(Modifier.fillMaxWidth()) {
                         TopAppBar(
+                            windowInsets = WindowInsets(0),
                             title = {
                                 Text(
                                     text = dialogTitle,
@@ -1626,105 +1688,142 @@ fun AddOrEditEventDialog(
                     }
                 },
                 bottomBar = {
-                    Column(Modifier.fillMaxWidth()) {
-                        HorizontalDivider()
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            TextButton(onClick = onDismiss) {
-                                Text("إغلاق", maxLines = 1, softWrap = false)
-                            }
-                            Button(onClick = {
-                                if (name.isBlank()) {
-                                    Toast.makeText(ctx, "يرجى إدخال الاسم أو عنوان المناسبة", Toast.LENGTH_SHORT).show()
-                                    return@Button
+                    Surface(
+                        tonalElevation = 6.dp,
+                        color = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.fillMaxWidth()) {
+                            HorizontalDivider()
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .navigationBarsPadding()
+                                    .imePadding()
+                                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Button(
+                                    onClick = {
+                                        if (name.isBlank()) {
+                                            Toast.makeText(ctx, "يرجى إدخال الاسم أو عنوان المناسبة", Toast.LENGTH_SHORT).show()
+                                            return@Button
+                                        }
+
+                                        val finalYear: Int
+                                        val finalMonth: Int
+                                        val finalDay: Int
+                                        val finalHour: Int
+                                        val finalMinute: Int
+                                        val finalSecond: Int
+
+                                        if (eventType == EventType.COUNTDOWN && countdownMode == CountdownInputMode.DURATION_FROM_NOW) {
+                                            val d = parseLongSafe(durDays, 0L).coerceIn(0L, 36500L)
+                                            val h = parseLongSafe(durHours, 0L).coerceIn(0L, 100000L)
+                                            val m = parseLongSafe(durMins, 0L).coerceIn(0L, 1000000L)
+                                            if (d == 0L && h == 0L && m == 0L) {
+                                                Toast.makeText(ctx, "أدخل مدة لا تقل عن دقيقة واحدة", Toast.LENGTH_SHORT).show()
+                                                return@Button
+                                            }
+                                            val target = LocalDateTime.now().plusDays(d).plusHours(h).plusMinutes(m)
+                                            finalYear = target.year
+                                            finalMonth = target.monthValue
+                                            finalDay = target.dayOfMonth
+                                            finalHour = target.hour
+                                            finalMinute = target.minute
+                                            finalSecond = target.second
+                                        } else {
+                                            finalYear = parseIntSafe(
+                                                year,
+                                                if (eventType == EventType.COUNTDOWN) defaultTargetNow.year else (existing?.year ?: 1995)
+                                            ).coerceIn(1900, 9999)
+                                            finalMonth = parseIntSafe(
+                                                month,
+                                                if (eventType == EventType.COUNTDOWN) defaultTargetNow.monthValue else (existing?.month ?: 1)
+                                            ).coerceIn(1, 12)
+                                            finalDay = parseIntSafe(
+                                                day,
+                                                if (eventType == EventType.COUNTDOWN) defaultTargetNow.dayOfMonth else (existing?.day ?: 1)
+                                            ).coerceIn(1, 31)
+                                            finalHour = if (eventType == EventType.COUNTDOWN) parseIntSafe(hour, defaultTargetNow.hour).coerceIn(0, 23) else 0
+                                            finalMinute = if (eventType == EventType.COUNTDOWN) parseIntSafe(minute, defaultTargetNow.minute).coerceIn(0, 59) else 0
+                                            finalSecond = 0
+                                        }
+
+                                        val reminderList = selectedReminders.sorted()
+                                        val finalEmoji = if (eventType == EventType.COUNTDOWN) emoji else "🎂"
+
+                                        val saved = existing?.copy(
+                                            name = name.trim(),
+                                            year = finalYear,
+                                            month = finalMonth,
+                                            day = finalDay,
+                                            gender = gender,
+                                            cardLang = cardLang,
+                                            remindDayBefore = reminderList.contains(1440L),
+                                            remindOnDay = reminderList.contains(0L),
+                                            eventType = eventType,
+                                            hour = finalHour,
+                                            minute = finalMinute,
+                                            second = finalSecond,
+                                            emoji = finalEmoji,
+                                            repeatYearly = repeatYearly,
+                                            repeatYearlyConfigured = true,
+                                            reminderOffsetsMinutes = reminderList
+                                        ) ?: BirthdayEvent(
+                                            name = name.trim(),
+                                            year = finalYear,
+                                            month = finalMonth,
+                                            day = finalDay,
+                                            gender = gender,
+                                            cardLang = cardLang,
+                                            remindDayBefore = reminderList.contains(1440L),
+                                            remindOnDay = reminderList.contains(0L),
+                                            eventType = eventType,
+                                            hour = finalHour,
+                                            minute = finalMinute,
+                                            second = finalSecond,
+                                            emoji = finalEmoji,
+                                            repeatYearly = repeatYearly,
+                                            repeatYearlyConfigured = true,
+                                            reminderOffsetsMinutes = reminderList
+                                        )
+                                        onSave(saved)
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = ComposeColor.White
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1.4f)
+                                        .heightIn(min = 52.dp)
+                                ) {
+                                    Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(20.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        if (isEdit) "تحديث" else "حفظ",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 16.sp,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
                                 }
-
-                                val finalYear: Int
-                                val finalMonth: Int
-                                val finalDay: Int
-                                val finalHour: Int
-                                val finalMinute: Int
-                                val finalSecond: Int
-
-                                if (eventType == EventType.COUNTDOWN && countdownMode == CountdownInputMode.DURATION_FROM_NOW) {
-                                    val d = parseLongSafe(durDays, 0L).coerceIn(0L, 36500L)
-                                    val h = parseLongSafe(durHours, 0L).coerceIn(0L, 100000L)
-                                    val m = parseLongSafe(durMins, 0L).coerceIn(0L, 1000000L)
-                                    if (d == 0L && h == 0L && m == 0L) {
-                                        Toast.makeText(ctx, "أدخل مدة لا تقل عن دقيقة واحدة", Toast.LENGTH_SHORT).show()
-                                        return@Button
-                                    }
-                                    val target = LocalDateTime.now().plusDays(d).plusHours(h).plusMinutes(m)
-                                    finalYear = target.year
-                                    finalMonth = target.monthValue
-                                    finalDay = target.dayOfMonth
-                                    finalHour = target.hour
-                                    finalMinute = target.minute
-                                    finalSecond = target.second
-                                } else {
-                                    finalYear = parseIntSafe(
-                                        year,
-                                        if (eventType == EventType.COUNTDOWN) defaultTargetNow.year else (existing?.year ?: 1995)
-                                    ).coerceIn(1900, 9999)
-                                    finalMonth = parseIntSafe(
-                                        month,
-                                        if (eventType == EventType.COUNTDOWN) defaultTargetNow.monthValue else (existing?.month ?: 1)
-                                    ).coerceIn(1, 12)
-                                    finalDay = parseIntSafe(
-                                        day,
-                                        if (eventType == EventType.COUNTDOWN) defaultTargetNow.dayOfMonth else (existing?.day ?: 1)
-                                    ).coerceIn(1, 31)
-                                    finalHour = if (eventType == EventType.COUNTDOWN) parseIntSafe(hour, defaultTargetNow.hour).coerceIn(0, 23) else 0
-                                    finalMinute = if (eventType == EventType.COUNTDOWN) parseIntSafe(minute, defaultTargetNow.minute).coerceIn(0, 59) else 0
-                                    finalSecond = 0
+                                OutlinedButton(
+                                    onClick = onDismiss,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 52.dp)
+                                ) {
+                                    Text(
+                                        "إغلاق",
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 15.sp,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
                                 }
-
-                                val reminderList = selectedReminders.sorted()
-                                val finalEmoji = if (eventType == EventType.COUNTDOWN) emoji else "🎂"
-
-                                val saved = existing?.copy(
-                                    name = name.trim(),
-                                    year = finalYear,
-                                    month = finalMonth,
-                                    day = finalDay,
-                                    gender = gender,
-                                    cardLang = cardLang,
-                                    remindDayBefore = reminderList.contains(1440L),
-                                    remindOnDay = reminderList.contains(0L),
-                                    eventType = eventType,
-                                    hour = finalHour,
-                                    minute = finalMinute,
-                                    second = finalSecond,
-                                    emoji = finalEmoji,
-                                    repeatYearly = repeatYearly,
-                                    repeatYearlyConfigured = true,
-                                    reminderOffsetsMinutes = reminderList
-                                ) ?: BirthdayEvent(
-                                    name = name.trim(),
-                                    year = finalYear,
-                                    month = finalMonth,
-                                    day = finalDay,
-                                    gender = gender,
-                                    cardLang = cardLang,
-                                    remindDayBefore = reminderList.contains(1440L),
-                                    remindOnDay = reminderList.contains(0L),
-                                    eventType = eventType,
-                                    hour = finalHour,
-                                    minute = finalMinute,
-                                    second = finalSecond,
-                                    emoji = finalEmoji,
-                                    repeatYearly = repeatYearly,
-                                    repeatYearlyConfigured = true,
-                                    reminderOffsetsMinutes = reminderList
-                                )
-                                onSave(saved)
-                            }) {
-                                Text(if (isEdit) "تحديث" else "حفظ", maxLines = 1, softWrap = false)
                             }
                         }
                     }
