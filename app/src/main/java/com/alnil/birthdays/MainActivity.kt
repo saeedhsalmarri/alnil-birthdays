@@ -67,13 +67,7 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 import java.util.UUID
 
-/* ==================== النماذج ومحرك العد التنازلي ==================== */
-
-enum class EventType { BIRTHDAY, COUNTDOWN }
-
-enum class EventFilter { ALL, BIRTHDAYS, COUNTDOWNS }
-
-enum class CountdownInputMode { DATE_TIME, DURATION_FROM_NOW }
+/* ==================== النماذج وحساب الموعد القادم ==================== */
 
 enum class ReminderUnit(val label: String, val minutesPerUnit: Long) {
     MINUTE("دقيقة", 1L),
@@ -86,7 +80,7 @@ enum class ReminderUnit(val label: String, val minutesPerUnit: Long) {
 data class ReminderPreset(val offsetMinutes: Long, val label: String)
 
 val reminderPresets = listOf(
-    ReminderPreset(0L, "🔔 عند انتهاء الوقت"),
+    ReminderPreset(0L, "🎂 وقت المناسبة"),
     ReminderPreset(15L, "قبل 15 دقيقة"),
     ReminderPreset(60L, "قبل ساعة"),
     ReminderPreset(360L, "قبل 6 ساعات"),
@@ -96,10 +90,8 @@ val reminderPresets = listOf(
     ReminderPreset(43200L, "قبل شهر")
 )
 
-fun formatReminderLabel(offsetMinutes: Long, isCountdown: Boolean = true): String {
-    if (offsetMinutes <= 0L) {
-        return if (isCountdown) "🔔 عند انتهاء الوقت" else "🎂 وقت المناسبة"
-    }
+fun formatReminderLabel(offsetMinutes: Long): String {
+    if (offsetMinutes <= 0L) return "🎂 وقت المناسبة"
     return when (offsetMinutes) {
         15L -> "قبل 15 دقيقة"
         60L -> "قبل ساعة"
@@ -139,24 +131,6 @@ enum class CardLang(val flag: String, val label: String) {
     FIL("🇵🇭", "Filipino")
 }
 
-data class CountdownIconOption(val emoji: String, val label: String)
-
-val countdownIconOptions = listOf(
-    CountdownIconOption("⏳", "عداد تنازلي عام"),
-    CountdownIconOption("🌙", "شهر رمضان"),
-    CountdownIconOption("🕌", "العيد"),
-    CountdownIconOption("❤️", "ذكرى زواج"),
-    CountdownIconOption("✈️", "سفر"),
-    CountdownIconOption("💍", "خطوبة / زواج"),
-    CountdownIconOption("🎓", "تخرج / دراسة"),
-    CountdownIconOption("🚗", "سيارة"),
-    CountdownIconOption("🎯", "هدف / مشروع"),
-    CountdownIconOption("📅", "موعد / تقويم")
-)
-
-fun countdownIconLabel(emoji: String): String =
-    countdownIconOptions.firstOrNull { it.emoji == emoji }?.label ?: "عداد تنازلي عام"
-
 data class BirthdayEvent(
     val id: String = UUID.randomUUID().toString(),
     val name: String,
@@ -167,30 +141,16 @@ data class BirthdayEvent(
     val cardLang: CardLang = detectLanguage(name),
     val remindDayBefore: Boolean = true,
     val remindOnDay: Boolean = true,
-    val eventType: EventType? = EventType.BIRTHDAY,
-    val hour: Int = 0,
-    val minute: Int = 0,
-    val second: Int = 0,
-    val emoji: String? = "⏳",
+    val eventType: String? = null,
     val repeatYearly: Boolean = true,
     val repeatYearlyConfigured: Boolean? = null,
     val reminderOffsetsMinutes: List<Long>? = null
 ) {
-    val effectiveType: EventType
-        get() = eventType ?: EventType.BIRTHDAY
-
-    val isCountdown: Boolean
-        get() = effectiveType == EventType.COUNTDOWN
-
-    val displayEmoji: String
-        get() = if (isCountdown) (emoji?.takeIf { it.isNotBlank() } ?: "⏳") else "🎂"
+    val isLegacyCountdown: Boolean
+        get() = eventType.equals("COUNTDOWN", ignoreCase = true)
 
     val effectiveRepeatYearly: Boolean
-        get() = if (repeatYearlyConfigured == true) {
-            repeatYearly
-        } else {
-            if (isCountdown) repeatYearly else true
-        }
+        get() = if (repeatYearlyConfigured == true) repeatYearly else true
 
     fun effectiveReminders(): List<Long> {
         val explicit = reminderOffsetsMinutes
@@ -205,21 +165,15 @@ data class BirthdayEvent(
 
     fun normalized(): BirthdayEvent {
         val safeName = name
-        val safeType = eventType ?: EventType.BIRTHDAY
         val safeGender = runCatching { gender }.getOrNull() ?: Gender.MALE
         val safeLang = runCatching { cardLang }.getOrNull() ?: detectLanguage(safeName)
-        val safeEmoji = emoji?.takeIf { it.isNotBlank() } ?: if (safeType == EventType.COUNTDOWN) "⏳" else "🎂"
         val resolvedReminders = effectiveReminders()
         val resolvedRepeat = effectiveRepeatYearly
         return copy(
             id = id.ifBlank { UUID.randomUUID().toString() },
             gender = safeGender,
             cardLang = safeLang,
-            eventType = safeType,
-            hour = hour.coerceIn(0, 23),
-            minute = minute.coerceIn(0, 59),
-            second = second.coerceIn(0, 59),
-            emoji = safeEmoji,
+            eventType = null,
             repeatYearly = resolvedRepeat,
             repeatYearlyConfigured = true,
             remindDayBefore = resolvedReminders.contains(1440L),
@@ -229,45 +183,19 @@ data class BirthdayEvent(
     }
 
     fun nextOccurrence(now: LocalDate = LocalDate.now()): LocalDate {
-        if (isCountdown && !effectiveRepeatYearly) {
-            return safeDate(year, month, day)
-        }
         var target = safeDate(now.year, month, day)
         if (target.isBefore(now)) target = safeDate(now.year + 1, month, day)
         return target
     }
 
-    fun nextTargetDateTime(now: LocalDateTime = LocalDateTime.now()): LocalDateTime {
-        if (!isCountdown) {
-            return nextOccurrence(now.toLocalDate()).atStartOfDay()
-        }
-        val h = hour.coerceIn(0, 23)
-        val m = minute.coerceIn(0, 59)
-        val s = second.coerceIn(0, 59)
-        if (!effectiveRepeatYearly) {
-            return safeDate(year, month, day).atTime(h, m, s)
-        }
-        var target = safeDate(now.year, month, day).atTime(h, m, s)
-        if (!target.isAfter(now)) {
-            target = safeDate(now.year + 1, month, day).atTime(h, m, s)
-        }
-        return target
-    }
+    fun nextTargetDateTime(now: LocalDateTime = LocalDateTime.now()): LocalDateTime =
+        nextOccurrence(now.toLocalDate()).atStartOfDay()
 
-    fun baseReminderDateTimeForYear(targetYear: Int): LocalDateTime {
-        val date = safeDate(targetYear, month, day)
-        return if (isCountdown) {
-            date.atTime(hour.coerceIn(0, 23), minute.coerceIn(0, 59), second.coerceIn(0, 59))
-        } else {
-            date.atTime(9, 0, 0)
-        }
-    }
+    fun baseReminderDateTimeForYear(targetYear: Int): LocalDateTime =
+        safeDate(targetYear, month, day).atTime(9, 0, 0)
 
     fun isBirthdayToday(now: LocalDateTime = LocalDateTime.now()): Boolean =
-        !isCountdown && nextOccurrence(now.toLocalDate()) == now.toLocalDate()
-
-    fun isFinished(now: LocalDateTime = LocalDateTime.now()): Boolean =
-        isCountdown && !effectiveRepeatYearly && !nextTargetDateTime(now).isAfter(now)
+        nextOccurrence(now.toLocalDate()) == now.toLocalDate()
 
     fun turningAge(now: LocalDate = LocalDate.now()): Int =
         turningAgeForYear(nextOccurrence(now).year)
@@ -277,19 +205,15 @@ data class BirthdayEvent(
 
     fun countdownParts(now: LocalDateTime = LocalDateTime.now()): CountdownQuad {
         if (isBirthdayToday(now)) {
-            return CountdownQuad(0, 0, 0, 0, isFinished = false)
+            return CountdownQuad(0, 0, 0, 0)
         }
         val target = nextTargetDateTime(now)
-        if (isCountdown && !effectiveRepeatYearly && !target.isAfter(now)) {
-            return CountdownQuad(0, 0, 0, 0, isFinished = true)
-        }
         val totalSec = ChronoUnit.SECONDS.between(now, target).coerceAtLeast(0)
         return CountdownQuad(
             days = totalSec / 86400,
             hours = (totalSec % 86400) / 3600,
             mins = (totalSec % 3600) / 60,
-            secs = totalSec % 60,
-            isFinished = false
+            secs = totalSec % 60
         )
     }
 
@@ -298,19 +222,12 @@ data class BirthdayEvent(
 
     fun sortKey(now: LocalDateTime = LocalDateTime.now()): Long {
         if (isBirthdayToday(now)) return 0L
-        if (isFinished(now)) return Long.MAX_VALUE
         return ChronoUnit.SECONDS.between(now, nextTargetDateTime(now)).coerceAtLeast(1L)
-    }
-
-    fun formattedTargetSummary(now: LocalDateTime = LocalDateTime.now()): String {
-        val t = nextTargetDateTime(now)
-        return String.format(Locale.US, "%04d/%02d/%02d • %02d:%02d", t.year, t.monthValue, t.dayOfMonth, t.hour, t.minute)
     }
 
     fun widgetRemainingLabel(now: LocalDateTime = LocalDateTime.now()): String {
         val q = countdownParts(now)
         return when {
-            q.isFinished -> "انتهى ✅"
             isBirthdayToday(now) -> "اليوم! 🎉"
             q.days == 0L && q.hours == 0L -> "${q.mins}د ${q.secs}ث"
             q.days == 0L -> "${q.hours}س ${q.mins}د"
@@ -329,8 +246,7 @@ data class CountdownQuad(
     val days: Long,
     val hours: Long,
     val mins: Long,
-    val secs: Long,
-    val isFinished: Boolean = false
+    val secs: Long
 )
 
 fun detectLanguage(name: String): CardLang {
@@ -355,13 +271,32 @@ class EventRepository(context: Context) {
         val type = object : TypeToken<List<BirthdayEvent>>() {}.type
         return runCatching {
             gson.fromJson<List<BirthdayEvent>>(json, type)
+                ?.filterNot { it.isLegacyCountdown }
                 ?.map { it.normalized() }
                 ?: defaultEvents()
         }.getOrElse { defaultEvents() }
     }
 
+    fun cleanupLegacyCountdowns(context: Context) {
+        val json = prefs.getString("events", null) ?: return
+        val type = object : TypeToken<List<BirthdayEvent>>() {}.type
+        val raw = runCatching { gson.fromJson<List<BirthdayEvent>>(json, type) }.getOrNull() ?: return
+        val (legacyCountdowns, birthdays) = raw.partition { it.isLegacyCountdown }
+        if (legacyCountdowns.isNotEmpty()) {
+            legacyCountdowns.forEach { ev ->
+                if (ev.id.isNotBlank()) {
+                    ReminderScheduler.cancelById(context, ev.id)
+                }
+            }
+            saveEvents(birthdays.map { it.normalized() })
+        }
+        val validIds = birthdays.mapNotNull { it.id.takeIf(String::isNotBlank) }.toSet()
+        ReminderScheduler.cancelOrphanedAlarms(context, validIds)
+    }
+
     fun saveEvents(list: List<BirthdayEvent>) {
-        prefs.edit().putString("events", gson.toJson(list)).apply()
+        val cleaned = list.filterNot { it.isLegacyCountdown }.map { it.normalized() }
+        prefs.edit().putString("events", gson.toJson(cleaned)).apply()
     }
 
     fun getColumns(): Int = prefs.getInt("columns", 2)
@@ -396,7 +331,7 @@ object ReminderScheduler {
             "تذكيرات النيل لأعياد الميلاد",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "تنبيهات مرنة ومتعددة للمناسبات والعد التنازلي بنغمة إشعارات الهاتف"
+            description = "تنبيهات مرنة ومتعددة لأعياد الميلاد بنغمة إشعارات الهاتف"
             setSound(defaultTone, audioAttr)
             enableVibration(true)
         }
@@ -413,13 +348,17 @@ object ReminderScheduler {
     }
 
     fun cancel(context: Context, event: BirthdayEvent) {
+        cancelById(context, event.id)
+    }
+
+    fun cancelById(context: Context, eventId: String) {
         val am = context.getSystemService(AlarmManager::class.java)
         val reg = context.getSharedPreferences(REGISTRY_PREFS, Context.MODE_PRIVATE)
         val codes = mutableSetOf(
-            (event.id.hashCode() * 31) + 1,
-            (event.id.hashCode() * 31) + 2
+            (eventId.hashCode() * 31) + 1,
+            (eventId.hashCode() * 31) + 2
         )
-        reg.getString(event.id, null)
+        reg.getString(eventId, null)
             ?.split(",")
             ?.mapNotNull { it.toIntOrNull() }
             ?.let { codes.addAll(it) }
@@ -435,13 +374,21 @@ object ReminderScheduler {
                 pi.cancel()
             }
         }
-        reg.edit().remove(event.id).apply()
+        reg.edit().remove(eventId).apply()
+    }
+
+    fun cancelOrphanedAlarms(context: Context, validIds: Set<String>) {
+        val reg = context.getSharedPreferences(REGISTRY_PREFS, Context.MODE_PRIVATE)
+        val orphanedIds = reg.all.keys.filterNot { it in validIds }
+        orphanedIds.forEach { cancelById(context, it) }
     }
 
     fun rescheduleAll(context: Context) {
         ensureChannel(context)
+        val repo = EventRepository(context)
+        repo.cleanupLegacyCountdowns(context)
         val now = LocalDateTime.now()
-        EventRepository(context).loadEvents().forEach { ev ->
+        repo.loadEvents().forEach { ev ->
             schedule(context, ev, now)
         }
     }
@@ -449,15 +396,11 @@ object ReminderScheduler {
     fun schedule(context: Context, event: BirthdayEvent, now: LocalDateTime = LocalDateTime.now()) {
         ensureChannel(context)
         cancel(context, event)
+        if (event.isLegacyCountdown) return
         val ev = event.normalized()
-        if (ev.isFinished(now)) return
 
         val am = context.getSystemService(AlarmManager::class.java)
-        val initialBase = if (ev.isCountdown) {
-            ev.nextTargetDateTime(now)
-        } else {
-            ev.nextOccurrence(now.toLocalDate()).atTime(9, 0, 0)
-        }
+        val initialBase = ev.nextOccurrence(now.toLocalDate()).atTime(9, 0, 0)
 
         val scheduledCodes = mutableListOf<Int>()
         for (offsetMin in ev.effectiveReminders()) {
@@ -507,8 +450,6 @@ object ReminderScheduler {
             putExtra("dayBefore", offsetMin == 1440L)
             putExtra("offsetMin", offsetMin)
             putExtra("gender", ev.gender.name)
-            putExtra("eventType", ev.effectiveType.name)
-            putExtra("emoji", ev.displayEmoji)
             putExtra("repeatYearly", ev.effectiveRepeatYearly)
         }
         val pi = PendingIntent.getBroadcast(
@@ -525,6 +466,14 @@ object ReminderScheduler {
 
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.getStringExtra("eventType").equals("COUNTDOWN", ignoreCase = true)) {
+            val legacyId = intent.getStringExtra("eventId")
+            if (!legacyId.isNullOrBlank()) {
+                ReminderScheduler.cancelById(context, legacyId)
+            }
+            return
+        }
+
         ReminderScheduler.ensureChannel(context)
         val name = intent.getStringExtra("name") ?: return
         val eventId = intent.getStringExtra("eventId") ?: name
@@ -535,29 +484,17 @@ class ReminderReceiver : BroadcastReceiver() {
         val rawOffset = intent.getLongExtra("offsetMin", -1L)
         val offsetMin = if (rawOffset >= 0L) rawOffset else if (legacyDayBefore) 1440L else 0L
         val isFemale = intent.getStringExtra("gender") == Gender.FEMALE.name
-        val isCountdown = intent.getStringExtra("eventType") == EventType.COUNTDOWN.name
-        val emoji = intent.getStringExtra("emoji") ?: "⏳"
-        val offsetLabel = formatReminderLabel(offsetMin, isCountdown)
+        val offsetLabel = formatReminderLabel(offsetMin)
 
+        val verb = if (isFemale) "تُتم" else "يُتم"
         val title: String
         val body: String
-        if (isCountdown) {
-            if (offsetMin == 0L) {
-                title = "$emoji حان موعد $name الآن!"
-                body = "انتهى العد التنازلي لمناسبة $name ✅"
-            } else {
-                title = "⏰ تذكير ($offsetLabel): $emoji $name"
-                body = "اقترب موعد $name — افتح التطبيق لمتابعة العد التنازلي."
-            }
+        if (offsetMin == 0L) {
+            title = "🎂 اليوم عيد ميلاد $name!"
+            body = "$name $verb $age عاماً — اضغط لإرسال بطاقة التهنئة."
         } else {
-            val verb = if (isFemale) "تُتم" else "يُتم"
-            if (offsetMin == 0L) {
-                title = "🎂 اليوم عيد ميلاد $name!"
-                body = "$name $verb $age عاماً — اضغط لإرسال بطاقة التهنئة."
-            } else {
-                title = "⏰ تذكير ($offsetLabel): عيد ميلاد $name"
-                body = "$name $verb $age عاماً — اضغط لتجهيز بطاقة التهنئة."
-            }
+            title = "⏰ تذكير ($offsetLabel): عيد ميلاد $name"
+            body = "$name $verb $age عاماً — اضغط لتجهيز بطاقة التهنئة."
         }
 
         val notifId = eventId.hashCode() xor offsetMin.hashCode()
@@ -577,7 +514,7 @@ class ReminderReceiver : BroadcastReceiver() {
         context.getSystemService(NotificationManager::class.java)
             .notify(notifId, notif)
 
-        /* إعادة الجدولة التلقائية للسنة القادمة لكل حدث مفعّل فيه التكرار السنوي */
+        /* إعادة الجدولة التلقائية للسنة القادمة لكل عيد ميلاد مفعّل فيه التكرار السنوي */
         if (savedEvent != null && savedEvent.effectiveRepeatYearly) {
             ReminderScheduler.schedule(context, savedEvent, LocalDateTime.now().plusSeconds(2))
         }
@@ -739,9 +676,7 @@ abstract class BaseAlNilWidget(private val mode: Int) : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val now = LocalDateTime.now()
         val sorted = EventRepository(context).loadEvents().sortedBy { it.sortKey(now) }
-        val upcoming = sorted.filterNot { it.isFinished(now) }
-        val displayList = upcoming.ifEmpty { sorted }
-        provideContent { WidgetBody(displayList, mode, now) }
+        provideContent { WidgetBody(sorted, mode, now) }
     }
 }
 
@@ -756,20 +691,19 @@ private fun WidgetBody(events: List<BirthdayEvent>, mode: Int, now: LocalDateTim
         verticalAlignment = GlanceAlignment.CenterVertically
     ) {
         if (next == null) {
-            GlanceText("🎂 النيل للمناسبات", style = GlanceTextStyle(color = ColorProvider(ComposeColor.White)))
+            GlanceText("🎂 النيل لأعياد الميلاد", style = GlanceTextStyle(color = ColorProvider(ComposeColor.White)))
             return@GlanceColumn
         }
         val nextQuad = next.countdownParts(now)
         when (mode) {
             1 -> {
-                GlanceText("${next.displayEmoji} ${next.name}", style = GlanceTextStyle(color = ColorProvider(ComposeColor.White), fontWeight = GlanceFontWeight.Bold, fontSize = 14.sp))
+                GlanceText("🎂 ${next.name}", style = GlanceTextStyle(color = ColorProvider(ComposeColor.White), fontWeight = GlanceFontWeight.Bold, fontSize = 14.sp))
                 GlanceText(next.widgetRemainingLabel(now), style = GlanceTextStyle(color = ColorProvider(ComposeColor(0xFFFFD54F)), fontSize = 12.sp))
             }
             2 -> {
-                GlanceText(if (next.isCountdown) "العد التنازلي القادم" else "المناسبة القادمة", style = GlanceTextStyle(color = ColorProvider(ComposeColor(0xFF93C5FD)), fontSize = 11.sp))
-                GlanceText("${next.displayEmoji} ${next.name}", style = GlanceTextStyle(color = ColorProvider(ComposeColor.White), fontWeight = GlanceFontWeight.Bold, fontSize = 16.sp))
+                GlanceText("المناسبة القادمة", style = GlanceTextStyle(color = ColorProvider(ComposeColor(0xFF93C5FD)), fontSize = 11.sp))
+                GlanceText("🎂 ${next.name}", style = GlanceTextStyle(color = ColorProvider(ComposeColor.White), fontWeight = GlanceFontWeight.Bold, fontSize = 16.sp))
                 val bigValue = when {
-                    nextQuad.isFinished -> "انتهى ✅"
                     next.isBirthdayToday(now) -> "اليوم! 🎉"
                     nextQuad.days == 0L -> "${nextQuad.hours}س ${nextQuad.mins}د"
                     else -> "${nextQuad.days} يوم"
@@ -777,20 +711,20 @@ private fun WidgetBody(events: List<BirthdayEvent>, mode: Int, now: LocalDateTim
                 GlanceText(bigValue, style = GlanceTextStyle(color = ColorProvider(ComposeColor(0xFFFFD54F)), fontWeight = GlanceFontWeight.Bold, fontSize = 22.sp))
             }
             3 -> {
-                GlanceText("${next.displayEmoji} ${next.name}", style = GlanceTextStyle(color = ColorProvider(ComposeColor.White), fontWeight = GlanceFontWeight.Bold, fontSize = 15.sp))
+                GlanceText("🎂 ${next.name}", style = GlanceTextStyle(color = ColorProvider(ComposeColor.White), fontWeight = GlanceFontWeight.Bold, fontSize = 15.sp))
                 GlanceSpacer(GlanceModifier.glanceHeight(6.dp))
-                val line = if (nextQuad.isFinished) {
-                    "انتهى العد التنازلي ✅"
+                val line = if (next.isBirthdayToday(now)) {
+                    "اليوم عيد الميلاد! 🎉"
                 } else {
                     "${nextQuad.days}d  |  ${nextQuad.hours}h  |  ${nextQuad.mins}m"
                 }
                 GlanceText(line, style = GlanceTextStyle(color = ColorProvider(ComposeColor(0xFFFFD54F)), fontWeight = GlanceFontWeight.Bold, fontSize = 16.sp))
             }
             else -> {
-                GlanceText("📅 القادمون في النيل", style = GlanceTextStyle(color = ColorProvider(ComposeColor(0xFFFFD54F)), fontWeight = GlanceFontWeight.Bold, fontSize = 14.sp))
+                GlanceText("🎂 القادمون في النيل", style = GlanceTextStyle(color = ColorProvider(ComposeColor(0xFFFFD54F)), fontWeight = GlanceFontWeight.Bold, fontSize = 14.sp))
                 GlanceSpacer(GlanceModifier.glanceHeight(6.dp))
                 events.take(4).forEach { ev ->
-                    GlanceText("${ev.displayEmoji} ${ev.name} — ${ev.widgetRemainingLabel(now)}", style = GlanceTextStyle(color = ColorProvider(ComposeColor.White), fontSize = 13.sp))
+                    GlanceText("🎂 ${ev.name} — ${ev.widgetRemainingLabel(now)}", style = GlanceTextStyle(color = ColorProvider(ComposeColor.White), fontSize = 13.sp))
                     GlanceSpacer(GlanceModifier.glanceHeight(4.dp))
                 }
             }
@@ -848,11 +782,14 @@ fun AlNilAppRoot() {
     var columns by remember { mutableIntStateOf(repo.getColumns()) }
     var themeIdx by remember { mutableIntStateOf(repo.getThemeIndex()) }
     var tab by remember { mutableIntStateOf(0) }
-    var eventFilter by remember { mutableStateOf(EventFilter.ALL) }
     var selectedEventId by remember { mutableStateOf<String?>(null) }
     var showAdd by remember { mutableStateOf(false) }
     var editTarget by remember { mutableStateOf<BirthdayEvent?>(null) }
     var cardTarget by remember { mutableStateOf<BirthdayEvent?>(null) }
+
+    LaunchedEffect(Unit) {
+        refreshAllWidgets(ctx)
+    }
 
     val primary = appPalettes[themeIdx.coerceIn(0, appPalettes.lastIndex)]
     val scheme = if (isSystemInDarkTheme()) darkColorScheme(primary = primary) else lightColorScheme(primary = primary)
@@ -895,11 +832,6 @@ fun AlNilAppRoot() {
                     0 -> EventsScreen(
                         events = events,
                         columns = columns,
-                        filter = eventFilter,
-                        onFilterChange = { newFilter ->
-                            eventFilter = newFilter
-                            selectedEventId = null
-                        },
                         selectedEventId = selectedEventId,
                         onSelectEvent = { selectedEventId = it },
                         onOpenCard = { cardTarget = it },
@@ -925,11 +857,8 @@ fun AlNilAppRoot() {
         }
 
         if (showAdd || editTarget != null) {
-            val initialType = editTarget?.effectiveType
-                ?: if (eventFilter == EventFilter.COUNTDOWNS) EventType.COUNTDOWN else EventType.BIRTHDAY
             AddOrEditEventDialog(
                 existing = editTarget,
-                initialEventType = initialType,
                 onDismiss = {
                     showAdd = false
                     editTarget = null
@@ -945,11 +874,6 @@ fun AlNilAppRoot() {
                     events = updated
                     repo.saveEvents(updated)
                     ReminderScheduler.schedule(ctx, normalizedEv)
-                    if (normalizedEv.isCountdown && eventFilter == EventFilter.BIRTHDAYS) {
-                        eventFilter = EventFilter.COUNTDOWNS
-                    } else if (!normalizedEv.isCountdown && eventFilter == EventFilter.COUNTDOWNS) {
-                        eventFilter = EventFilter.BIRTHDAYS
-                    }
                     selectedEventId = normalizedEv.id
                     scope.launch { refreshAllWidgets(ctx) }
                     showAdd = false
@@ -998,8 +922,6 @@ private fun PillTabButton(
 fun EventsScreen(
     events: List<BirthdayEvent>,
     columns: Int,
-    filter: EventFilter,
-    onFilterChange: (EventFilter) -> Unit,
     selectedEventId: String?,
     onSelectEvent: (String) -> Unit,
     onOpenCard: (BirthdayEvent) -> Unit,
@@ -1010,20 +932,8 @@ fun EventsScreen(
     LaunchedEffect(Unit) { while (true) { delay(1000); tick++ } }
 
     val now = remember(tick) { LocalDateTime.now() }
-    val filteredEvents = remember(events, filter) {
-        when (filter) {
-            EventFilter.ALL -> events
-            EventFilter.BIRTHDAYS -> events.filter { !it.isCountdown }
-            EventFilter.COUNTDOWNS -> events.filter { it.isCountdown }
-        }
-    }
-    val hero = remember(events, filteredEvents, selectedEventId, tick) {
-        val manuallySelected = selectedEventId?.let { id -> filteredEvents.firstOrNull { it.id == id } ?: events.firstOrNull { it.id == id } }
-        manuallySelected
-            ?: filteredEvents.firstOrNull { !it.isFinished(now) }
-            ?: filteredEvents.firstOrNull()
-            ?: events.firstOrNull { !it.isFinished(now) }
-            ?: events.firstOrNull()
+    val hero = remember(events, selectedEventId, tick) {
+        selectedEventId?.let { id -> events.firstOrNull { it.id == id } } ?: events.firstOrNull()
     }
 
     Column(
@@ -1039,85 +949,33 @@ fun EventsScreen(
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 8.dp)
+                    .padding(bottom = 10.dp)
             ) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                     val repeatBadge = if (hero.effectiveRepeatYearly) " • 🔁 سنوي" else ""
-                    val headerText = if (hero.isCountdown) {
-                        "${hero.displayEmoji} عداد تنازلي$repeatBadge"
-                    } else {
-                        "${stringResource(R.string.next_event)} • ${hero.cardLang.flag}$repeatBadge"
-                    }
+                    val headerText = "${stringResource(R.string.next_event)} • ${hero.cardLang.flag}$repeatBadge"
                     Text(headerText, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(hero.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val subtitleText = when {
-                        hero.isCountdown && q.isFinished -> "انتهى العد التنازلي ✅"
-                        hero.isCountdown -> hero.formattedTargetSummary(now)
-                        hero.isBirthdayToday(now) -> if (hero.gender == Gender.FEMALE) "اليوم عيد ميلادها! 🎉" else "اليوم عيد ميلاده! 🎉"
-                        else -> {
-                            val verb = if (hero.gender == Gender.FEMALE) "تُتم" else "يُتم"
-                            "$verb ${hero.turningAge(now.toLocalDate())} عاماً"
-                        }
+                    val subtitleText = if (hero.isBirthdayToday(now)) {
+                        if (hero.gender == Gender.FEMALE) "اليوم عيد ميلادها! 🎉" else "اليوم عيد ميلاده! 🎉"
+                    } else {
+                        val verb = if (hero.gender == Gender.FEMALE) "تُتم" else "يُتم"
+                        "$verb ${hero.turningAge(now.toLocalDate())} عاماً"
                     }
                     Text(subtitleText, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(6.dp))
-                    if (hero.isCountdown && q.isFinished) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                "انتهى العد التنازلي ✅",
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                            )
-                        }
-                    } else {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            CountdownBox(String.format(Locale.US, "%d", q.days), "يوم", Modifier.weight(1f))
-                            CountdownBox(String.format(Locale.US, "%02d", q.hours), "ساعة", Modifier.weight(1f))
-                            CountdownBox(String.format(Locale.US, "%02d", q.mins), "دقيقة", Modifier.weight(1f))
-                            CountdownBox(String.format(Locale.US, "%02d", q.secs), "ثانية", Modifier.weight(1f))
-                        }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        CountdownBox(String.format(Locale.US, "%d", q.days), "يوم", Modifier.weight(1f))
+                        CountdownBox(String.format(Locale.US, "%02d", q.hours), "ساعة", Modifier.weight(1f))
+                        CountdownBox(String.format(Locale.US, "%02d", q.mins), "دقيقة", Modifier.weight(1f))
+                        CountdownBox(String.format(Locale.US, "%02d", q.secs), "ثانية", Modifier.weight(1f))
                     }
                 }
             }
         }
 
-        /* ---------- شريط الفلترة المثبت في سطر واحد فقط ---------- */
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            PillTabButton(
-                label = "الكل",
-                selected = filter == EventFilter.ALL,
-                onClick = { onFilterChange(EventFilter.ALL) },
-                compact = true
-            )
-            PillTabButton(
-                label = "🎂 أعياد الميلاد",
-                selected = filter == EventFilter.BIRTHDAYS,
-                onClick = { onFilterChange(EventFilter.BIRTHDAYS) },
-                compact = true
-            )
-            PillTabButton(
-                label = "⏳ العد التنازلي",
-                selected = filter == EventFilter.COUNTDOWNS,
-                onClick = { onFilterChange(EventFilter.COUNTDOWNS) },
-                compact = true
-            )
-        }
-
-        /* ---------- قائمة البطاقات القابلة للتمرير وحدها أسفل البوستر ---------- */
-        if (filteredEvents.isEmpty()) {
+        /* ---------- قائمة بطاقات أعياد الميلاد القابلة للتمرير وحدها أسفل البوستر ---------- */
+        if (events.isEmpty()) {
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -1125,11 +983,7 @@ fun EventsScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    when (filter) {
-                        EventFilter.COUNTDOWNS -> "لا توجد عدادات تنازلية بعد — اضغط + لإضافة عداد تنازلي"
-                        EventFilter.BIRTHDAYS -> "لا توجد أعياد ميلاد بعد — اضغط + للإضافة"
-                        EventFilter.ALL -> "لا توجد مناسبات بعد — اضغط + للإضافة"
-                    },
+                    "لا توجد أعياد ميلاد بعد — اضغط + للإضافة",
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
@@ -1143,7 +997,7 @@ fun EventsScreen(
                     .weight(1f)
                     .fillMaxWidth()
             ) {
-                items(filteredEvents, key = { it.id }) { ev ->
+                items(events, key = { it.id }) { ev ->
                     val q = ev.countdownParts(now)
                     val isSelected = hero?.id == ev.id
                     ElevatedCard(
@@ -1168,12 +1022,8 @@ fun EventsScreen(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    if (ev.isCountdown) {
-                                        Text(ev.displayEmoji)
-                                    } else {
-                                        Text(if (ev.gender == Gender.FEMALE) "♀️" else "♂️")
-                                        Text(ev.cardLang.flag)
-                                    }
+                                    Text(if (ev.gender == Gender.FEMALE) "♀️" else "♂️")
+                                    Text(ev.cardLang.flag)
                                 }
                                 if (ev.effectiveRepeatYearly) {
                                     Surface(
@@ -1190,71 +1040,34 @@ fun EventsScreen(
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                         )
                                     }
-                                } else if (ev.isCountdown) {
-                                    Text("⏳")
                                 }
                             }
                             Text(ev.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (ev.isCountdown) {
-                                Spacer(Modifier.height(4.dp))
-                                if (q.isFinished) {
-                                    Text(
-                                        "انتهى العد التنازلي ✅",
-                                        color = MaterialTheme.colorScheme.secondary,
-                                        fontWeight = FontWeight.SemiBold,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                } else {
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = MaterialTheme.colorScheme.secondaryContainer,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(
-                                            String.format(
-                                                Locale.US,
-                                                "%dي : %02dس : %02dد : %02dث",
-                                                q.days, q.hours, q.mins, q.secs
-                                            ),
-                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 11.sp,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                                        )
-                                    }
-                                }
-                            } else {
+                            Text(
+                                when {
+                                    ev.isBirthdayToday(now) -> "اليوم! 🎉"
+                                    q.days == 0L -> "غداً • ${q.hours}س ${q.mins}د ⏰"
+                                    q.days == 1L -> "متبقي 1 يوم"
+                                    else -> "متبقي ${q.days} يوم"
+                                },
+                                color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Button(
+                                onClick = { onOpenCard(ev) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
                                 Text(
-                                    when {
-                                        ev.isBirthdayToday(now) -> "اليوم! 🎉"
-                                        q.days == 0L -> "غداً • ${q.hours}س ${q.mins}د ⏰"
-                                        q.days == 1L -> "متبقي 1 يوم"
-                                        else -> "متبقي ${q.days} يوم"
-                                    },
-                                    color = MaterialTheme.colorScheme.primary,
-                                    style = MaterialTheme.typography.bodySmall,
+                                    "🎉 ${stringResource(R.string.greet_btn)}",
+                                    fontSize = 13.sp,
                                     maxLines = 1,
+                                    softWrap = false,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                Spacer(Modifier.height(8.dp))
-                                Button(
-                                    onClick = { onOpenCard(ev) },
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        "🎉 ${stringResource(R.string.greet_btn)}",
-                                        fontSize = 13.sp,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
                             }
                             Spacer(Modifier.height(4.dp))
                             Row(
@@ -1555,70 +1368,29 @@ private fun parseIntSafe(raw: String, fallback: Int): Int =
 @Composable
 fun AddOrEditEventDialog(
     existing: BirthdayEvent? = null,
-    initialEventType: EventType = EventType.BIRTHDAY,
     onDismiss: () -> Unit,
     onSave: (BirthdayEvent) -> Unit
 ) {
     val ctx = LocalContext.current
     val isEdit = existing != null
-    val startType = existing?.effectiveType ?: initialEventType
-    val defaultTargetNow = remember { LocalDateTime.now().plusHours(1).withSecond(0).withNano(0) }
 
-    var eventType by remember(existing?.id, initialEventType) { mutableStateOf(startType) }
-    var countdownMode by remember(existing?.id, initialEventType) { mutableStateOf(CountdownInputMode.DATE_TIME) }
-    var name by remember(existing?.id, initialEventType) { mutableStateOf(existing?.name ?: "") }
-    var year by remember(existing?.id, initialEventType) {
-        mutableStateOf(
-            (existing?.year ?: if (startType == EventType.COUNTDOWN) defaultTargetNow.year else 1995).toString()
-        )
-    }
-    var month by remember(existing?.id, initialEventType) {
-        mutableStateOf(
-            (existing?.month ?: if (startType == EventType.COUNTDOWN) defaultTargetNow.monthValue else 1).toString()
-        )
-    }
-    var day by remember(existing?.id, initialEventType) {
-        mutableStateOf(
-            (existing?.day ?: if (startType == EventType.COUNTDOWN) defaultTargetNow.dayOfMonth else 15).toString()
-        )
-    }
-    var hour by remember(existing?.id, initialEventType) {
-        mutableStateOf(String.format(Locale.US, "%02d", existing?.hour ?: defaultTargetNow.hour))
-    }
-    var minute by remember(existing?.id, initialEventType) {
-        mutableStateOf(String.format(Locale.US, "%02d", existing?.minute ?: defaultTargetNow.minute))
-    }
-    var durDays by remember(existing?.id, initialEventType) { mutableStateOf("0") }
-    var durHours by remember(existing?.id, initialEventType) { mutableStateOf("0") }
-    var durMins by remember(existing?.id, initialEventType) { mutableStateOf("30") }
+    var name by remember(existing?.id) { mutableStateOf(existing?.name ?: "") }
+    var year by remember(existing?.id) { mutableStateOf((existing?.year ?: 1995).toString()) }
+    var month by remember(existing?.id) { mutableStateOf((existing?.month ?: 1).toString()) }
+    var day by remember(existing?.id) { mutableStateOf((existing?.day ?: 15).toString()) }
+    var repeatYearly by remember(existing?.id) { mutableStateOf(existing?.effectiveRepeatYearly ?: true) }
+    var gender by remember(existing?.id) { mutableStateOf(existing?.gender ?: Gender.MALE) }
+    var cardLang by remember(existing?.id) { mutableStateOf(existing?.cardLang ?: CardLang.AR) }
+    var langManuallyPicked by remember(existing?.id) { mutableStateOf(isEdit) }
 
-    var emoji by remember(existing?.id, initialEventType) {
-        mutableStateOf(existing?.emoji?.takeIf { it.isNotBlank() && it != "🎂" } ?: "⏳")
+    val defaultReminders = remember(existing?.id) {
+        existing?.effectiveReminders()?.toSet() ?: setOf(1440L, 0L)
     }
-    var repeatYearly by remember(existing?.id, initialEventType) {
-        mutableStateOf(existing?.effectiveRepeatYearly ?: (startType == EventType.BIRTHDAY))
-    }
-    var repeatManuallyEdited by remember(existing?.id, initialEventType) { mutableStateOf(isEdit) }
-    var gender by remember(existing?.id, initialEventType) { mutableStateOf(existing?.gender ?: Gender.MALE) }
-    var cardLang by remember(existing?.id, initialEventType) { mutableStateOf(existing?.cardLang ?: CardLang.AR) }
-    var langManuallyPicked by remember(existing?.id, initialEventType) { mutableStateOf(isEdit) }
-    var dateManuallyEdited by remember(existing?.id, initialEventType) { mutableStateOf(isEdit) }
+    var selectedReminders by remember(existing?.id) { mutableStateOf(defaultReminders) }
+    var customRemValue by remember(existing?.id) { mutableStateOf("") }
+    var customRemUnit by remember(existing?.id) { mutableStateOf(ReminderUnit.DAY) }
 
-    val defaultReminders = remember(existing?.id, startType) {
-        existing?.effectiveReminders()?.toSet()
-            ?: if (startType == EventType.COUNTDOWN) setOf(0L) else setOf(1440L, 0L)
-    }
-    var selectedReminders by remember(existing?.id, initialEventType) { mutableStateOf(defaultReminders) }
-    var remindersManuallyEdited by remember(existing?.id, initialEventType) { mutableStateOf(isEdit) }
-    var customRemValue by remember(existing?.id, initialEventType) { mutableStateOf("") }
-    var customRemUnit by remember(existing?.id, initialEventType) { mutableStateOf(ReminderUnit.MINUTE) }
-
-    val dialogTitle = when {
-        isEdit && eventType == EventType.COUNTDOWN -> "تعديل عداد تنازلي"
-        isEdit -> "تعديل عيد ميلاد"
-        eventType == EventType.COUNTDOWN -> "إضافة عداد تنازلي جديد"
-        else -> stringResource(R.string.add_birthday)
-    }
+    val dialogTitle = if (isEdit) "تعديل عيد ميلاد" else "إضافة عيد ميلاد جديد"
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -1653,53 +1425,6 @@ fun AddOrEditEventDialog(
                                 }
                             }
                         )
-                        /* ---------- زر التبديل الثابت بين عيد ميلاد وعدّاد تنازلي ---------- */
-                        FlowRow(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            PillTabButton(
-                                label = "🎂 عيد ميلاد",
-                                selected = eventType == EventType.BIRTHDAY,
-                                onClick = {
-                                    eventType = EventType.BIRTHDAY
-                                    if (!dateManuallyEdited) {
-                                        day = "15"
-                                        month = "1"
-                                        year = "1995"
-                                    }
-                                    if (!repeatManuallyEdited) {
-                                        repeatYearly = true
-                                    }
-                                    if (!remindersManuallyEdited) {
-                                        selectedReminders = setOf(1440L, 0L)
-                                    }
-                                }
-                            )
-                            PillTabButton(
-                                label = "⏳ عداد تنازلي",
-                                selected = eventType == EventType.COUNTDOWN,
-                                onClick = {
-                                    eventType = EventType.COUNTDOWN
-                                    if (!dateManuallyEdited) {
-                                        day = defaultTargetNow.dayOfMonth.toString()
-                                        month = defaultTargetNow.monthValue.toString()
-                                        year = defaultTargetNow.year.toString()
-                                        hour = String.format(Locale.US, "%02d", defaultTargetNow.hour)
-                                        minute = String.format(Locale.US, "%02d", defaultTargetNow.minute)
-                                    }
-                                    if (!repeatManuallyEdited) {
-                                        repeatYearly = false
-                                    }
-                                    if (!remindersManuallyEdited) {
-                                        selectedReminders = setOf(0L)
-                                    }
-                                }
-                            )
-                        }
                         HorizontalDivider()
                     }
                 },
@@ -1723,52 +1448,14 @@ fun AddOrEditEventDialog(
                                 Button(
                                     onClick = {
                                         if (name.isBlank()) {
-                                            Toast.makeText(ctx, "يرجى إدخال الاسم أو عنوان المناسبة", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(ctx, "يرجى إدخال الاسم", Toast.LENGTH_SHORT).show()
                                             return@Button
                                         }
 
-                                        val finalYear: Int
-                                        val finalMonth: Int
-                                        val finalDay: Int
-                                        val finalHour: Int
-                                        val finalMinute: Int
-                                        val finalSecond: Int
-
-                                        if (eventType == EventType.COUNTDOWN && countdownMode == CountdownInputMode.DURATION_FROM_NOW) {
-                                            val d = parseLongSafe(durDays, 0L).coerceIn(0L, 36500L)
-                                            val h = parseLongSafe(durHours, 0L).coerceIn(0L, 100000L)
-                                            val m = parseLongSafe(durMins, 0L).coerceIn(0L, 1000000L)
-                                            if (d == 0L && h == 0L && m == 0L) {
-                                                Toast.makeText(ctx, "أدخل مدة لا تقل عن دقيقة واحدة", Toast.LENGTH_SHORT).show()
-                                                return@Button
-                                            }
-                                            val target = LocalDateTime.now().plusDays(d).plusHours(h).plusMinutes(m)
-                                            finalYear = target.year
-                                            finalMonth = target.monthValue
-                                            finalDay = target.dayOfMonth
-                                            finalHour = target.hour
-                                            finalMinute = target.minute
-                                            finalSecond = target.second
-                                        } else {
-                                            finalYear = parseIntSafe(
-                                                year,
-                                                if (eventType == EventType.COUNTDOWN) defaultTargetNow.year else (existing?.year ?: 1995)
-                                            ).coerceIn(1900, 9999)
-                                            finalMonth = parseIntSafe(
-                                                month,
-                                                if (eventType == EventType.COUNTDOWN) defaultTargetNow.monthValue else (existing?.month ?: 1)
-                                            ).coerceIn(1, 12)
-                                            finalDay = parseIntSafe(
-                                                day,
-                                                if (eventType == EventType.COUNTDOWN) defaultTargetNow.dayOfMonth else (existing?.day ?: 1)
-                                            ).coerceIn(1, 31)
-                                            finalHour = if (eventType == EventType.COUNTDOWN) parseIntSafe(hour, defaultTargetNow.hour).coerceIn(0, 23) else 0
-                                            finalMinute = if (eventType == EventType.COUNTDOWN) parseIntSafe(minute, defaultTargetNow.minute).coerceIn(0, 59) else 0
-                                            finalSecond = 0
-                                        }
-
+                                        val finalYear = parseIntSafe(year, existing?.year ?: 1995).coerceIn(1900, 9999)
+                                        val finalMonth = parseIntSafe(month, existing?.month ?: 1).coerceIn(1, 12)
+                                        val finalDay = parseIntSafe(day, existing?.day ?: 1).coerceIn(1, 31)
                                         val reminderList = selectedReminders.sorted()
-                                        val finalEmoji = if (eventType == EventType.COUNTDOWN) emoji else "🎂"
 
                                         val saved = existing?.copy(
                                             name = name.trim(),
@@ -1779,11 +1466,7 @@ fun AddOrEditEventDialog(
                                             cardLang = cardLang,
                                             remindDayBefore = reminderList.contains(1440L),
                                             remindOnDay = reminderList.contains(0L),
-                                            eventType = eventType,
-                                            hour = finalHour,
-                                            minute = finalMinute,
-                                            second = finalSecond,
-                                            emoji = finalEmoji,
+                                            eventType = null,
                                             repeatYearly = repeatYearly,
                                             repeatYearlyConfigured = true,
                                             reminderOffsetsMinutes = reminderList
@@ -1796,11 +1479,7 @@ fun AddOrEditEventDialog(
                                             cardLang = cardLang,
                                             remindDayBefore = reminderList.contains(1440L),
                                             remindOnDay = reminderList.contains(0L),
-                                            eventType = eventType,
-                                            hour = finalHour,
-                                            minute = finalMinute,
-                                            second = finalSecond,
-                                            emoji = finalEmoji,
+                                            eventType = null,
                                             repeatYearly = repeatYearly,
                                             repeatYearlyConfigured = true,
                                             reminderOffsetsMinutes = reminderList
@@ -1857,204 +1536,62 @@ fun AddOrEditEventDialog(
                         value = name,
                         onValueChange = {
                             name = it
-                            if (eventType == EventType.BIRTHDAY && !langManuallyPicked) {
+                            if (!langManuallyPicked) {
                                 cardLang = detectLanguage(it)
                             }
                         },
-                        label = {
-                            Text(
-                                if (eventType == EventType.COUNTDOWN) "عنوان المناسبة (سفر، اجتماع، موعد...)" else "الاسم",
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
+                        label = { Text("الاسم", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    if (eventType == EventType.COUNTDOWN) {
-                        Text("طريقة تحديد الموعد", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            PillTabButton(
-                                label = "📅 تاريخ ووقت محدد",
-                                selected = countdownMode == CountdownInputMode.DATE_TIME,
-                                onClick = { countdownMode = CountdownInputMode.DATE_TIME }
-                            )
-                            PillTabButton(
-                                label = "⏱️ مدة مفتوحة من الآن",
-                                selected = countdownMode == CountdownInputMode.DURATION_FROM_NOW,
-                                onClick = { countdownMode = CountdownInputMode.DURATION_FROM_NOW }
-                            )
-                        }
-
-                        if (countdownMode == CountdownInputMode.DATE_TIME) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                OutlinedTextField(
-                                    value = day,
-                                    onValueChange = { day = it; dateManuallyEdited = true },
-                                    label = { Text("اليوم", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                OutlinedTextField(
-                                    value = month,
-                                    onValueChange = { month = it; dateManuallyEdited = true },
-                                    label = { Text("الشهر", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                OutlinedTextField(
-                                    value = year,
-                                    onValueChange = { year = it; dateManuallyEdited = true },
-                                    label = { Text("السنة", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedTextField(
-                                    value = hour,
-                                    onValueChange = { hour = it },
-                                    label = { Text("الساعة (0-23)", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                OutlinedTextField(
-                                    value = minute,
-                                    onValueChange = { minute = it },
-                                    label = { Text("الدقيقة (0-59)", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        } else {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                OutlinedTextField(
-                                    value = durDays,
-                                    onValueChange = { durDays = it },
-                                    label = { Text("أيام", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                OutlinedTextField(
-                                    value = durHours,
-                                    onValueChange = { durHours = it },
-                                    label = { Text("ساعات", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                OutlinedTextField(
-                                    value = durMins,
-                                    onValueChange = { durMins = it },
-                                    label = { Text("دقائق", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            val previewDays = parseLongSafe(durDays, 0L).coerceIn(0L, 36500L)
-                            val previewHours = parseLongSafe(durHours, 0L).coerceIn(0L, 100000L)
-                            val previewMins = parseLongSafe(durMins, 0L).coerceIn(0L, 1000000L)
-                            val previewTarget = LocalDateTime.now()
-                                .plusDays(previewDays)
-                                .plusHours(previewHours)
-                                .plusMinutes(previewMins)
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    text = if (previewDays == 0L && previewHours == 0L && previewMins == 0L) {
-                                        "أدخل دقيقة واحدة على الأقل (مثال: 30 دقيقة أو 5 ساعات أو 40 يوماً)"
-                                    } else {
-                                        String.format(
-                                            Locale.US,
-                                            "الموعد المستهدف: %04d/%02d/%02d • %02d:%02d",
-                                            previewTarget.year, previewTarget.monthValue, previewTarget.dayOfMonth,
-                                            previewTarget.hour, previewTarget.minute
-                                        )
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                )
-                            }
-                        }
-
-                        Text("أيقونة المناسبة", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                        Text(
-                            text = "المختارة: $emoji ${countdownIconLabel(emoji)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedTextField(
+                            value = day,
+                            onValueChange = { day = it },
+                            label = { Text("اليوم", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
                         )
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            countdownIconOptions.forEach { option ->
-                                PillTabButton(
-                                    label = option.emoji,
-                                    selected = emoji == option.emoji,
-                                    onClick = { emoji = option.emoji }
-                                )
-                            }
-                        }
-                    } else {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OutlinedTextField(
-                                value = day,
-                                onValueChange = { day = it; dateManuallyEdited = true },
-                                label = { Text("اليوم", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f)
+                        OutlinedTextField(
+                            value = month,
+                            onValueChange = { month = it },
+                            label = { Text("الشهر", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = year,
+                            onValueChange = { year = it },
+                            label = { Text("السنة", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PillTabButton("♂️ ذكر", gender == Gender.MALE, { gender = Gender.MALE })
+                        PillTabButton("♀️ أنثى", gender == Gender.FEMALE, { gender = Gender.FEMALE })
+                    }
+
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CardLang.entries.forEach { l ->
+                            PillTabButton(
+                                label = "${l.flag} ${l.label}",
+                                selected = cardLang == l,
+                                onClick = {
+                                    cardLang = l
+                                    langManuallyPicked = true
+                                }
                             )
-                            OutlinedTextField(
-                                value = month,
-                                onValueChange = { month = it; dateManuallyEdited = true },
-                                label = { Text("الشهر", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f)
-                            )
-                            OutlinedTextField(
-                                value = year,
-                                onValueChange = { year = it; dateManuallyEdited = true },
-                                label = { Text("السنة", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            PillTabButton("♂️ ذكر", gender == Gender.MALE, { gender = Gender.MALE })
-                            PillTabButton("♀️ أنثى", gender == Gender.FEMALE, { gender = Gender.FEMALE })
-                        }
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            CardLang.entries.forEach { l ->
-                                PillTabButton(
-                                    label = "${l.flag} ${l.label}",
-                                    selected = cardLang == l,
-                                    onClick = {
-                                        cardLang = l
-                                        langManuallyPicked = true
-                                    }
-                                )
-                            }
                         }
                     }
 
@@ -2086,15 +1623,12 @@ fun AddOrEditEventDialog(
                             }
                             Switch(
                                 checked = repeatYearly,
-                                onCheckedChange = {
-                                    repeatYearly = it
-                                    repeatManuallyEdited = true
-                                }
+                                onCheckedChange = { repeatYearly = it }
                             )
                         }
                     }
 
-                    /* ---------- قسم التذكير المفتوح والمرن ---------- */
+                    /* ---------- قسم التذكير المفتوح والمرن لعيد الميلاد ---------- */
                     HorizontalDivider()
                     Text(
                         "🔔 التذكيرات (يمكن تفعيل أكثر من تذكير)",
@@ -2108,16 +1642,10 @@ fun AddOrEditEventDialog(
                     ) {
                         reminderPresets.forEach { preset ->
                             val active = selectedReminders.contains(preset.offsetMinutes)
-                            val label = if (preset.offsetMinutes == 0L && eventType == EventType.BIRTHDAY) {
-                                "🎂 وقت المناسبة"
-                            } else {
-                                preset.label
-                            }
                             PillTabButton(
-                                label = label,
+                                label = preset.label,
                                 selected = active,
                                 onClick = {
-                                    remindersManuallyEdited = true
                                     selectedReminders = if (active) {
                                         selectedReminders - preset.offsetMinutes
                                     } else {
@@ -2150,7 +1678,6 @@ fun AddOrEditEventDialog(
                                 val num = parseLongSafe(customRemValue, 0L)
                                 if (num > 0L) {
                                     val totalMinutes = (num * customRemUnit.minutesPerUnit).coerceAtMost(525600L * 50L)
-                                    remindersManuallyEdited = true
                                     selectedReminders = selectedReminders + totalMinutes
                                     customRemValue = ""
                                 } else {
@@ -2178,7 +1705,7 @@ fun AddOrEditEventDialog(
 
                     if (selectedReminders.isEmpty()) {
                         Text(
-                            "لا توجد تذكيرات مفعّلة لهذه المناسبة.",
+                            "لا توجد تذكيرات مفعّلة لعيد الميلاد هذا.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -2195,10 +1722,9 @@ fun AddOrEditEventDialog(
                         ) {
                             selectedReminders.sorted().forEach { offsetMin ->
                                 PillTabButton(
-                                    label = "${formatReminderLabel(offsetMin, eventType == EventType.COUNTDOWN)}  ✕",
+                                    label = "${formatReminderLabel(offsetMin)}  ✕",
                                     selected = true,
                                     onClick = {
-                                        remindersManuallyEdited = true
                                         selectedReminders = selectedReminders - offsetMin
                                     }
                                 )
