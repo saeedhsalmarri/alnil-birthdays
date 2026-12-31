@@ -139,7 +139,23 @@ enum class CardLang(val flag: String, val label: String) {
     FIL("🇵🇭", "Filipino")
 }
 
-val countdownEmojis = listOf("⏳", "✈️", "💍", "🎓", "🚗", "🎯", "📅")
+data class CountdownIconOption(val emoji: String, val label: String)
+
+val countdownIconOptions = listOf(
+    CountdownIconOption("⏳", "عداد تنازلي عام"),
+    CountdownIconOption("🌙", "شهر رمضان"),
+    CountdownIconOption("🕌", "العيد"),
+    CountdownIconOption("❤️", "ذكرى زواج"),
+    CountdownIconOption("✈️", "سفر"),
+    CountdownIconOption("💍", "خطوبة / زواج"),
+    CountdownIconOption("🎓", "تخرج / دراسة"),
+    CountdownIconOption("🚗", "سيارة"),
+    CountdownIconOption("🎯", "هدف / مشروع"),
+    CountdownIconOption("📅", "موعد / تقويم")
+)
+
+fun countdownIconLabel(emoji: String): String =
+    countdownIconOptions.firstOrNull { it.emoji == emoji }?.label ?: "عداد تنازلي عام"
 
 data class BirthdayEvent(
     val id: String = UUID.randomUUID().toString(),
@@ -1971,16 +1987,24 @@ fun AddOrEditEventDialog(
                         }
 
                         Text("أيقونة المناسبة", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "المختارة: $emoji ${countdownIconLabel(emoji)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            countdownEmojis.forEach { icon ->
+                            countdownIconOptions.forEach { option ->
                                 PillTabButton(
-                                    label = icon,
-                                    selected = emoji == icon,
-                                    onClick = { emoji = icon }
+                                    label = option.emoji,
+                                    selected = emoji == option.emoji,
+                                    onClick = { emoji = option.emoji }
                                 )
                             }
                         }
