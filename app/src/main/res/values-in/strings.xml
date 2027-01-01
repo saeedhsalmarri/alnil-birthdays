@@ -43,4 +43,21 @@
     <string name="trash_auth_title">Konfirmasi Akses Sampah</string>
     <string name="trash_auth_subtitle">Verifikasi dengan sidik jari, pola, atau PIN untuk melihat item terhapus</string>
     <string name="trash_lock_unavailable">Aktifkan kunci layar atau biometrik di pengaturan perangkat terlebih dahulu untuk membuka Sampah</string>
+    <string name="confirm_hide_title">Konfirmasi Sembunyikan</string>
+    <string name="confirm_hide_msg">Sembunyikan %1$s dari daftar utama?</string>
+    <string name="hide_btn">Sembunyikan</string>
+    <string name="hide_from_main_switch_title">🔒 Sembunyikan dari daftar utama demi privasi</string>
+    <string name="hide_from_main_switch_desc">Menyembunyikan orang ini dari layar utama dan widget serta menjaga notifikasi tetap privat</string>
+    <string name="hidden_people_title">Orang Tersembunyi 🔒</string>
+    <string name="hidden_people_settings_desc">Kelola ulang tahun yang disembunyikan secara privat</string>
+    <string name="hidden_people_empty_msg">Tidak ada orang tersembunyi saat ini</string>
+    <string name="hidden_auth_title">Konfirmasi Akses Orang Tersembunyi</string>
+    <string name="hidden_auth_subtitle">Verifikasi dengan sidik jari, pola, atau PIN untuk melihat orang tersembunyi</string>
+    <string name="hidden_lock_unavailable">Aktifkan kunci layar atau biometrik di pengaturan perangkat terlebih dahulu</string>
+    <string name="unhide_btn">Tampilkan 👁️</string>
+    <string name="unhide_auth_title">Konfirmasi Tampilkan Kembali</string>
+    <string name="unhide_auth_subtitle">Verifikasi dengan sidik jari, pola, atau PIN untuk mengembalikan ke daftar utama</string>
+    <string name="hidden_toast">%1$s disembunyikan demi privasi</string>
+    <string name="unhidden_toast">%1$s dikembalikan ke daftar utama</string>
+    <string name="app_version_label">Versi v%1$s (%2$s)</string>
 </resources>

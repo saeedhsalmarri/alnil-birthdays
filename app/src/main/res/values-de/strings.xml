@@ -43,4 +43,21 @@
     <string name="trash_auth_title">Zugriff auf Papierkorb bestätigen</string>
     <string name="trash_auth_subtitle">Mit Fingerabdruck, Muster oder PIN bestätigen, um gelöschte Elemente anzuzeigen</string>
     <string name="trash_lock_unavailable">Bitte aktiviere zuerst eine Displaysperre oder Biometrie in den Geräteeinstellungen, um den Papierkorb zu öffnen</string>
+    <string name="confirm_hide_title">Ausblenden bestätigen</string>
+    <string name="confirm_hide_msg">%1$s aus der Hauptliste ausblenden?</string>
+    <string name="hide_btn">Ausblenden</string>
+    <string name="hide_from_main_switch_title">🔒 Aus Datenschutzgründen ausblenden</string>
+    <string name="hide_from_main_switch_desc">Blendet diese Person auf Hauptbildschirm und Widgets aus und hält Benachrichtigungen privat</string>
+    <string name="hidden_people_title">Verborgene Personen 🔒</string>
+    <string name="hidden_people_settings_desc">Privat verborgene Geburtstage verwalten</string>
+    <string name="hidden_people_empty_msg">Derzeit keine verborgenen Personen</string>
+    <string name="hidden_auth_title">Zugriff auf verborgene Personen</string>
+    <string name="hidden_auth_subtitle">Mit Fingerabdruck, Muster oder PIN bestätigen, um verborgene Personen anzuzeigen</string>
+    <string name="hidden_lock_unavailable">Bitte aktiviere zuerst eine Displaysperre oder Biometrie in den Geräteeinstellungen</string>
+    <string name="unhide_btn">Einblenden 👁️</string>
+    <string name="unhide_auth_title">Einblenden bestätigen</string>
+    <string name="unhide_auth_subtitle">Mit Fingerabdruck, Muster oder PIN bestätigen, um diese Person wieder anzuzeigen</string>
+    <string name="hidden_toast">%1$s privat ausgeblendet</string>
+    <string name="unhidden_toast">%1$s wieder in der Hauptliste</string>
+    <string name="app_version_label">Version v%1$s (%2$s)</string>
 </resources>

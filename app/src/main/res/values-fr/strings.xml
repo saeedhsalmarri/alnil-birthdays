@@ -43,4 +43,21 @@
     <string name="trash_auth_title">Confirmer l\'accès à la corbeille</string>
     <string name="trash_auth_subtitle">Vérifiez par empreinte, schéma ou code PIN pour voir les éléments supprimés</string>
     <string name="trash_lock_unavailable">Activez d\'abord le verrouillage d\'écran ou la biométrie dans les paramètres pour ouvrir la corbeille</string>
+    <string name="confirm_hide_title">Confirmer le masquage</string>
+    <string name="confirm_hide_msg">Masquer %1$s de la liste principale ?</string>
+    <string name="hide_btn">Masquer</string>
+    <string name="hide_from_main_switch_title">🔒 Masquer de la liste principale</string>
+    <string name="hide_from_main_switch_desc">Masque cette personne de l\'écran principal et des widgets avec des notifications privées</string>
+    <string name="hidden_people_title">Personnes masquées 🔒</string>
+    <string name="hidden_people_settings_desc">Gérer les anniversaires masqués en toute confidentialité</string>
+    <string name="hidden_people_empty_msg">Aucune personne masquée pour le moment</string>
+    <string name="hidden_auth_title">Accès aux personnes masquées</string>
+    <string name="hidden_auth_subtitle">Vérifiez par empreinte, schéma ou PIN pour afficher les personnes masquées</string>
+    <string name="hidden_lock_unavailable">Activez d\'abord le verrouillage d\'écran ou la biométrie dans les paramètres</string>
+    <string name="unhide_btn">Afficher 👁️</string>
+    <string name="unhide_auth_title">Confirmer l\'affichage</string>
+    <string name="unhide_auth_subtitle">Vérifiez par empreinte, schéma ou PIN pour réafficher cette personne</string>
+    <string name="hidden_toast">%1$s masqué pour confidentialité</string>
+    <string name="unhidden_toast">%1$s rétabli dans la liste principale</string>
+    <string name="app_version_label">Version v%1$s (%2$s)</string>
 </resources>

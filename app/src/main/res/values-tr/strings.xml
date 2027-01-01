@@ -43,4 +43,21 @@
     <string name="trash_auth_title">Çöp Kutusu Girişini Onayla</string>
     <string name="trash_auth_subtitle">Silinen öğeleri görmek için parmak izi, desen veya PIN ile doğrulayın</string>
     <string name="trash_lock_unavailable">Çöp kutusunu açmak için lütfen önce cihaz ayarlarından ekran kilidi veya biyometriyi etkinleştirin</string>
+    <string name="confirm_hide_title">Gizlemeyi Onayla</string>
+    <string name="confirm_hide_msg">%1$s ana listeden gizlensin mi?</string>
+    <string name="hide_btn">Gizle</string>
+    <string name="hide_from_main_switch_title">🔒 Gizlilik için ana listeden gizle</string>
+    <string name="hide_from_main_switch_desc">Bu kişiyi ana ekrandan ve widgetlardan gizler ve bildirimlerini gizli tutar</string>
+    <string name="hidden_people_title">Gizli Kişiler 🔒</string>
+    <string name="hidden_people_settings_desc">Gizlenen doğum günlerini güvenle yönetin</string>
+    <string name="hidden_people_empty_msg">Şu anda gizli kişi yok</string>
+    <string name="hidden_auth_title">Gizli Kişilere Girişi Onayla</string>
+    <string name="hidden_auth_subtitle">Gizli kişileri görmek için parmak izi, desen veya PIN ile doğrulayın</string>
+    <string name="hidden_lock_unavailable">Gizli kişilere erişmek için önce cihaz ayarlarından ekran kilidi veya biyometriyi etkinleştirin</string>
+    <string name="unhide_btn">Göster 👁️</string>
+    <string name="unhide_auth_title">Kişiyi Göstermeyi Onayla</string>
+    <string name="unhide_auth_subtitle">Bu kişiyi ana listeye geri getirmek için parmak izi, desen veya PIN ile doğrulayın</string>
+    <string name="hidden_toast">%1$s gizlilik için gizlendi</string>
+    <string name="unhidden_toast">%1$s ana listeye geri eklendi</string>
+    <string name="app_version_label">Sürüm v%1$s (%2$s)</string>
 </resources>

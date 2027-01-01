@@ -43,4 +43,21 @@
     <string name="trash_auth_title">确认进入回收站</string>
     <string name="trash_auth_subtitle">请使用指纹、图案或密码验证以查看已删除项目</string>
     <string name="trash_lock_unavailable">请先在设备设置中启用锁屏密码或生物识别，然后再打开回收站</string>
+    <string name="confirm_hide_title">确认隐藏</string>
+    <string name="confirm_hide_msg">要从主列表中隐藏 %1$s 吗？</string>
+    <string name="hide_btn">隐藏</string>
+    <string name="hide_from_main_switch_title">🔒 从主列表隐藏以保护隐私</string>
+    <string name="hide_from_main_switch_desc">在主界面和小组件中隐藏此人，并将提醒通知保持为通用私密文本</string>
+    <string name="hidden_people_title">已隐藏人员 🔒</string>
+    <string name="hidden_people_settings_desc">安全管理私密隐藏的生日</string>
+    <string name="hidden_people_empty_msg">当前没有已隐藏的人员</string>
+    <string name="hidden_auth_title">确认进入已隐藏人员</string>
+    <string name="hidden_auth_subtitle">请使用指纹、图案或密码验证以查看已隐藏人员</string>
+    <string name="hidden_lock_unavailable">请先在设备设置中启用锁屏密码或生物识别</string>
+    <string name="unhide_btn">显示 👁️</string>
+    <string name="unhide_auth_title">确认取消隐藏</string>
+    <string name="unhide_auth_subtitle">请使用指纹、图案或密码验证以将其恢复至主列表</string>
+    <string name="hidden_toast">已私密隐藏 %1$s</string>
+    <string name="unhidden_toast">已将 %1$s 恢复到主列表</string>
+    <string name="app_version_label">版本 v%1$s (%2$s)</string>
 </resources>

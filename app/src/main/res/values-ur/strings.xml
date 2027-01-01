@@ -43,4 +43,21 @@
     <string name="trash_auth_title">ردی کی ٹوکری تک رسائی کی تصدیق</string>
     <string name="trash_auth_subtitle">حذف شدہ آئٹمز دیکھنے کے لیے فنگر پرنٹ، پیٹرن یا پن سے تصدیق کریں</string>
     <string name="trash_lock_unavailable">ردی کی ٹوکری کھولنے کے لیے براہ کرم پہلے ڈیوائس کی ترتیبات میں اسکرین لاک یا بایومیٹرکس فعال کریں</string>
+    <string name="confirm_hide_title">چھپانے کی تصدیق</string>
+    <string name="confirm_hide_msg">کیا %1$s کو مرکزی فہرست سے چھپا دیں؟</string>
+    <string name="hide_btn">چھپائیں</string>
+    <string name="hide_from_main_switch_title">🔒 رازداری کے لیے مرکزی فہرست سے چھپائیں</string>
+    <string name="hide_from_main_switch_desc">اس شخص کو مرکزی اسکرین اور وجیٹس سے چھپاتا ہے اور اطلاعات کو عام رکھتا ہے</string>
+    <string name="hidden_people_title">چھپے ہوئے افراد 🔒</string>
+    <string name="hidden_people_settings_desc">مکمل رازداری کے ساتھ چھپی ہوئی سالگرہوں کا انتظام کریں</string>
+    <string name="hidden_people_empty_msg">فی الحال کوئی چھپا ہوا فرد نہیں ہے</string>
+    <string name="hidden_auth_title">چھپے ہوئے افراد تک رسائی کی تصدیق</string>
+    <string name="hidden_auth_subtitle">چھپے ہوئے افراد دیکھنے کے لیے فنگر پرنٹ، پیٹرن یا پن سے تصدیق کریں</string>
+    <string name="hidden_lock_unavailable">چھپے ہوئے افراد تک رسائی کے لیے پہلے ڈیوائس کی ترتیبات میں اسکرین لاک یا بایومیٹرکس فعال کریں</string>
+    <string name="unhide_btn">دکھائیں 👁️</string>
+    <string name="unhide_auth_title">دکھانے کی تصدیق</string>
+    <string name="unhide_auth_subtitle">اس شخص کو مرکزی فہرست میں واپس لانے کے لیے فنگر پرنٹ، پیٹرن یا پن سے تصدیق کریں</string>
+    <string name="hidden_toast">%1$s کو رازداری کے لیے چھپا دیا گیا</string>
+    <string name="unhidden_toast">%1$s کو مرکزی فہرست میں واپس لایا گیا</string>
+    <string name="app_version_label">ورژن v%1$s (%2$s)</string>
 </resources>

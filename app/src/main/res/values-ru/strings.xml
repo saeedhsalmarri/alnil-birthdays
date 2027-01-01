@@ -43,4 +43,21 @@
     <string name="trash_auth_title">Подтвердите вход в корзину</string>
     <string name="trash_auth_subtitle">Подтвердите отпечатком, графическим ключом или PIN-кодом, чтобы открыть удалённые записи</string>
     <string name="trash_lock_unavailable">Сначала включите блокировку экрана или биометрию в настройках устройства, чтобы открыть корзину</string>
+    <string name="confirm_hide_title">Подтвердите скрытие</string>
+    <string name="confirm_hide_msg">Скрыть %1$s из основного списка?</string>
+    <string name="hide_btn">Скрыть</string>
+    <string name="hide_from_main_switch_title">🔒 Скрыть из основного списка</string>
+    <string name="hide_from_main_switch_desc">Скрывает запись с главного экрана и виджетов, делая уведомления приватными</string>
+    <string name="hidden_people_title">Скрытые люди 🔒</string>
+    <string name="hidden_people_settings_desc">Управление скрытыми днями рождения</string>
+    <string name="hidden_people_empty_msg">Сейчас нет скрытых записей</string>
+    <string name="hidden_auth_title">Вход в скрытый список</string>
+    <string name="hidden_auth_subtitle">Подтвердите отпечатком, графическим ключом или PIN-кодом, чтобы открыть скрытых людей</string>
+    <string name="hidden_lock_unavailable">Сначала включите блокировку экрана или биометрию в настройках устройства</string>
+    <string name="unhide_btn">Показать 👁️</string>
+    <string name="unhide_auth_title">Подтвердите отображение</string>
+    <string name="unhide_auth_subtitle">Подтвердите отпечатком, графическим ключом или PIN-кодом, чтобы вернуть в основной список</string>
+    <string name="hidden_toast">%1$s скрыт для приватности</string>
+    <string name="unhidden_toast">%1$s возвращён в основной список</string>
+    <string name="app_version_label">Версия v%1$s (%2$s)</string>
 </resources>

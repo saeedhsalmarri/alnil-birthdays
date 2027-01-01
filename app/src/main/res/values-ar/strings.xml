@@ -43,4 +43,21 @@
     <string name="trash_auth_title">تأكيد الدخول لسلة المحذوفات</string>
     <string name="trash_auth_subtitle">تحقّق بالبصمة أو النمط أو الرقم السري لعرض العناصر المحذوفة</string>
     <string name="trash_lock_unavailable">يرجى تفعيل قفل الشاشة أو البصمة في إعدادات الجهاز أولاً للدخول إلى سلة المحذوفات</string>
+    <string name="confirm_hide_title">تأكيد الإخفاء</string>
+    <string name="confirm_hide_msg">إخفاء %1$s من القائمة الرئيسية؟</string>
+    <string name="hide_btn">إخفاء</string>
+    <string name="hide_from_main_switch_title">🔒 إخفاء من القائمة الرئيسية للخصوصية</string>
+    <string name="hide_from_main_switch_desc">يُخفي هذا الشخص من الشاشة الرئيسية والودجت ويجعل إشعاراته عامة بدون ذكر الاسم أو العمر</string>
+    <string name="hidden_people_title">الأشخاص المخفيون 🔒</string>
+    <string name="hidden_people_settings_desc">إدارة أعياد الميلاد المخفية بخصوصية تامة</string>
+    <string name="hidden_people_empty_msg">لا يوجد أشخاص مخفيون حالياً</string>
+    <string name="hidden_auth_title">تأكيد الدخول للأشخاص المخفيين</string>
+    <string name="hidden_auth_subtitle">تحقّق بالبصمة أو النمط أو الرقم السري لعرض الأشخاص المخفيين</string>
+    <string name="hidden_lock_unavailable">يرجى تفعيل قفل الشاشة أو البصمة في إعدادات الجهاز أولاً للوصول إلى الأشخاص المخفيين</string>
+    <string name="unhide_btn">إظهار 👁️</string>
+    <string name="unhide_auth_title">تأكيد إظهار الشخص</string>
+    <string name="unhide_auth_subtitle">تحقّق بالبصمة أو النمط أو الرقم السري لإعادة هذا الشخص إلى القائمة الرئيسية</string>
+    <string name="hidden_toast">تم إخفاء %1$s للخصوصية</string>
+    <string name="unhidden_toast">تمت إعادة %1$s إلى القائمة الرئيسية</string>
+    <string name="app_version_label">الإصدار v%1$s (%2$s)</string>
 </resources>

@@ -43,4 +43,21 @@
     <string name="trash_auth_title">Confirmar acceso a la papelera</string>
     <string name="trash_auth_subtitle">Verifica con huella, patrón o PIN para ver los elementos eliminados</string>
     <string name="trash_lock_unavailable">Activa primero el bloqueo de pantalla o la biometría en los ajustes del dispositivo para abrir la papelera</string>
+    <string name="confirm_hide_title">Confirmar ocultación</string>
+    <string name="confirm_hide_msg">¿Ocultar a %1$s de la lista principal?</string>
+    <string name="hide_btn">Ocultar</string>
+    <string name="hide_from_main_switch_title">🔒 Ocultar de la lista principal por privacidad</string>
+    <string name="hide_from_main_switch_desc">Oculta a esta persona de la pantalla principal y widgets y mantiene sus notificaciones privadas</string>
+    <string name="hidden_people_title">Personas ocultas 🔒</string>
+    <string name="hidden_people_settings_desc">Administrar cumpleaños ocultos con privacidad</string>
+    <string name="hidden_people_empty_msg">No hay personas ocultas actualmente</string>
+    <string name="hidden_auth_title">Confirmar acceso a personas ocultas</string>
+    <string name="hidden_auth_subtitle">Verifica con huella, patrón o PIN para ver las personas ocultas</string>
+    <string name="hidden_lock_unavailable">Activa primero el bloqueo de pantalla o la biometría en los ajustes del dispositivo</string>
+    <string name="unhide_btn">Mostrar 👁️</string>
+    <string name="unhide_auth_title">Confirmar mostrar persona</string>
+    <string name="unhide_auth_subtitle">Verifica con huella, patrón o PIN para volver a mostrarla en la lista principal</string>
+    <string name="hidden_toast">%1$s ocultado por privacidad</string>
+    <string name="unhidden_toast">%1$s devuelto a la lista principal</string>
+    <string name="app_version_label">Versión v%1$s (%2$s)</string>
 </resources>

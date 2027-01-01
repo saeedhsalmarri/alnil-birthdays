@@ -157,7 +157,8 @@ data class BirthdayEvent(
     val repeatYearly: Boolean = true,
     val repeatYearlyConfigured: Boolean? = null,
     val reminderOffsetsMinutes: List<Long>? = null,
-    val deletedAt: Long? = null
+    val deletedAt: Long? = null,
+    val isHidden: Boolean = false
 ) {
     val isLegacyCountdown: Boolean
         get() = eventType.equals("COUNTDOWN", ignoreCase = true)
@@ -209,7 +210,8 @@ data class BirthdayEvent(
             remindDayBefore = resolvedReminders.contains(1440L),
             remindOnDay = resolvedReminders.contains(0L),
             reminderOffsetsMinutes = resolvedReminders,
-            deletedAt = deletedAt
+            deletedAt = deletedAt,
+            isHidden = isHidden
         )
     }
 
@@ -308,8 +310,11 @@ class EventRepository(context: Context) {
         }.getOrElse { defaultEvents() }
     }
 
-    fun loadEvents(nowMillis: Long = System.currentTimeMillis()): List<BirthdayEvent> =
+    fun loadActiveEvents(nowMillis: Long = System.currentTimeMillis()): List<BirthdayEvent> =
         loadAllEvents(nowMillis).filterNot { it.isDeleted }
+
+    fun loadEvents(nowMillis: Long = System.currentTimeMillis()): List<BirthdayEvent> =
+        loadAllEvents(nowMillis).filter { !it.isDeleted && !it.isHidden }
 
     fun loadTrashedEvents(nowMillis: Long = System.currentTimeMillis()): List<BirthdayEvent> =
         loadAllEvents(nowMillis)
@@ -531,7 +536,7 @@ object ReminderScheduler {
         val repo = EventRepository(context)
         repo.purgeExpiredTrash(context)
         val now = LocalDateTime.now()
-        repo.loadEvents().forEach { ev ->
+        repo.loadActiveEvents().forEach { ev ->
             schedule(context, ev, now)
         }
     }
@@ -594,6 +599,7 @@ object ReminderScheduler {
             putExtra("offsetMin", offsetMin)
             putExtra("gender", ev.gender.name)
             putExtra("repeatYearly", ev.effectiveRepeatYearly)
+            putExtra("isHidden", ev.isHidden)
         }
         val pi = PendingIntent.getBroadcast(
             context, reqCode, intent,
@@ -628,6 +634,7 @@ class ReminderReceiver : BroadcastReceiver() {
             return
         }
         val savedEvent = matched?.takeUnless { it.isDeleted }
+        val isHiddenPerson = (savedEvent?.isHidden == true) || intent.getBooleanExtra("isHidden", false)
 
         val age = intent.getIntExtra("age", savedEvent?.turningAge() ?: 1)
         val legacyDayBefore = intent.getBooleanExtra("dayBefore", true)
@@ -636,15 +643,23 @@ class ReminderReceiver : BroadcastReceiver() {
         val isFemale = intent.getStringExtra("gender") == Gender.FEMALE.name
         val offsetLabel = formatReminderLabel(offsetMin)
 
-        val verb = if (isFemale) "تُتم" else "يُتم"
+        val genericTitle = context.getString(R.string.app_name)
+        val genericBody = context.getString(R.string.notif_locked_public_text)
+
         val title: String
         val body: String
-        if (offsetMin == 0L) {
-            title = "🎂 اليوم عيد ميلاد $name!"
-            body = "$name $verb $age عاماً — اضغط لإرسال بطاقة التهنئة."
+        if (isHiddenPerson) {
+            title = genericTitle
+            body = genericBody
         } else {
-            title = "⏰ تذكير ($offsetLabel): عيد ميلاد $name"
-            body = "$name $verb $age عاماً — اضغط لتجهيز بطاقة التهنئة."
+            val verb = if (isFemale) "تُتم" else "يُتم"
+            if (offsetMin == 0L) {
+                title = "🎂 اليوم عيد ميلاد $name!"
+                body = "$name $verb $age عاماً — اضغط لإرسال بطاقة التهنئة."
+            } else {
+                title = "⏰ تذكير ($offsetLabel): عيد ميلاد $name"
+                body = "$name $verb $age عاماً — اضغط لتجهيز بطاقة التهنئة."
+            }
         }
 
         val notifId = eventId.hashCode() xor offsetMin.hashCode()
@@ -656,7 +671,7 @@ class ReminderReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val hidePrivate = SecurityPreferences(context).shouldHidePrivateContent
+        val hidePrivate = isHiddenPerson || SecurityPreferences(context).shouldHidePrivateContent
         val builder = NotificationCompat.Builder(context, ReminderScheduler.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
@@ -668,8 +683,8 @@ class ReminderReceiver : BroadcastReceiver() {
         if (hidePrivate) {
             val publicVersion = NotificationCompat.Builder(context, ReminderScheduler.CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(context.getString(R.string.app_name))
-                .setContentText(context.getString(R.string.notif_locked_public_text))
+                .setContentTitle(genericTitle)
+                .setContentText(genericBody)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setAutoCancel(true)
                 .setContentIntent(openApp)
@@ -1006,6 +1021,7 @@ class MainActivity : FragmentActivity() {
     private var hidePrivateContent by mutableStateOf(true)
     private var isUnlocked by mutableStateOf(true)
     private var isTrashOpen by mutableStateOf(false)
+    private var isHiddenPeopleOpen by mutableStateOf(false)
     private var authInProgress = false
     private var promptShownForCurrentLock = false
 
@@ -1021,7 +1037,7 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun refreshSecureWindowFlag() {
-        updateSecureWindowFlag(isAppLockEnabled || isTrashOpen)
+        updateSecureWindowFlag(isAppLockEnabled || isTrashOpen || isHiddenPeopleOpen)
     }
 
     private fun triggerUnlockPrompt() {
@@ -1073,6 +1089,65 @@ class MainActivity : FragmentActivity() {
         refreshSecureWindowFlag()
     }
 
+    private fun requestOpenHiddenPeople(onVerified: () -> Unit) {
+        if (authInProgress) return
+        if (!AppLockAuthenticator.canAuthenticate(this)) {
+            Toast.makeText(
+                this,
+                getString(R.string.hidden_lock_unavailable),
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        AppLockAuthenticator.authenticate(
+            activity = this,
+            title = getString(R.string.hidden_auth_title),
+            subtitle = getString(R.string.hidden_auth_subtitle),
+            requireDeviceLock = true,
+            onStarted = { authInProgress = true },
+            onSuccess = {
+                authInProgress = false
+                onVerified()
+                isHiddenPeopleOpen = true
+                refreshSecureWindowFlag()
+            },
+            onErrorOrCancelled = {
+                authInProgress = false
+            }
+        )
+    }
+
+    private fun requestVerifyUnhide(onVerified: () -> Unit) {
+        if (authInProgress) return
+        if (!AppLockAuthenticator.canAuthenticate(this)) {
+            Toast.makeText(
+                this,
+                getString(R.string.hidden_lock_unavailable),
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        AppLockAuthenticator.authenticate(
+            activity = this,
+            title = getString(R.string.unhide_auth_title),
+            subtitle = getString(R.string.unhide_auth_subtitle),
+            requireDeviceLock = true,
+            onStarted = { authInProgress = true },
+            onSuccess = {
+                authInProgress = false
+                onVerified()
+            },
+            onErrorOrCancelled = {
+                authInProgress = false
+            }
+        )
+    }
+
+    private fun closeHiddenPeople() {
+        isHiddenPeopleOpen = false
+        refreshSecureWindowFlag()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val sec = SecurityPreferences(this)
@@ -1080,6 +1155,7 @@ class MainActivity : FragmentActivity() {
         hidePrivateContent = sec.hidePrivateContent
         isUnlocked = !isAppLockEnabled
         isTrashOpen = false
+        isHiddenPeopleOpen = false
         promptShownForCurrentLock = false
         refreshSecureWindowFlag()
 
@@ -1113,6 +1189,10 @@ class MainActivity : FragmentActivity() {
                         isTrashOpen = isTrashOpen,
                         onRequestOpenTrash = { onVerified -> requestOpenTrash(onVerified) },
                         onCloseTrash = { closeTrash() },
+                        isHiddenPeopleOpen = isHiddenPeopleOpen,
+                        onRequestOpenHiddenPeople = { onVerified -> requestOpenHiddenPeople(onVerified) },
+                        onCloseHiddenPeople = { closeHiddenPeople() },
+                        onRequestVerifyUnhide = { onVerified -> requestVerifyUnhide(onVerified) },
                         onToggleAppLock = { enable ->
                             if (enable && !AppLockAuthenticator.canAuthenticate(this)) {
                                 Toast.makeText(
@@ -1155,8 +1235,16 @@ class MainActivity : FragmentActivity() {
     override fun onStop() {
         super.onStop()
         if (!authInProgress && !isChangingConfigurations) {
+            var changed = false
             if (isTrashOpen) {
                 isTrashOpen = false
+                changed = true
+            }
+            if (isHiddenPeopleOpen) {
+                isHiddenPeopleOpen = false
+                changed = true
+            }
+            if (changed) {
                 refreshSecureWindowFlag()
             }
             if (SecurityPreferences(this).isAppLockEnabled) {
@@ -1242,15 +1330,23 @@ fun AlNilAppRoot(
     isTrashOpen: Boolean,
     onRequestOpenTrash: (() -> Unit) -> Unit,
     onCloseTrash: () -> Unit,
+    isHiddenPeopleOpen: Boolean,
+    onRequestOpenHiddenPeople: (() -> Unit) -> Unit,
+    onCloseHiddenPeople: () -> Unit,
+    onRequestVerifyUnhide: (() -> Unit) -> Unit,
     onToggleAppLock: (Boolean) -> Boolean,
     onToggleHidePrivateContent: (Boolean) -> Unit
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var allEvents by remember { mutableStateOf(repo.loadAllEvents()) }
-    val activeEvents = remember(allEvents) {
+    val visibleEvents = remember(allEvents) {
         val now = LocalDateTime.now()
-        allEvents.filterNot { it.isDeleted }.sortedBy { it.sortKey(now) }
+        allEvents.filter { !it.isDeleted && !it.isHidden }.sortedBy { it.sortKey(now) }
+    }
+    val hiddenEvents = remember(allEvents) {
+        val now = LocalDateTime.now()
+        allEvents.filter { !it.isDeleted && it.isHidden }.sortedBy { it.sortKey(now) }
     }
     val trashedEvents = remember(allEvents) {
         allEvents.filter { it.isDeleted }.sortedByDescending { it.deletedAt ?: 0L }
@@ -1262,8 +1358,21 @@ fun AlNilAppRoot(
     var editTarget by remember { mutableStateOf<BirthdayEvent?>(null) }
     var cardTarget by remember { mutableStateOf<BirthdayEvent?>(null) }
 
+    LaunchedEffect(isHiddenPeopleOpen) {
+        if (!isHiddenPeopleOpen) {
+            if (editTarget?.isHidden == true) editTarget = null
+            if (cardTarget?.isHidden == true) cardTarget = null
+        }
+    }
+
     val openTrash: () -> Unit = {
         onRequestOpenTrash {
+            allEvents = repo.purgeExpiredTrash(ctx)
+        }
+    }
+
+    val openHiddenPeople: () -> Unit = {
+        onRequestOpenHiddenPeople {
             allEvents = repo.purgeExpiredTrash(ctx)
         }
     }
@@ -1314,12 +1423,22 @@ fun AlNilAppRoot(
         Box(Modifier.padding(pad).fillMaxSize()) {
             when (tab) {
                 0 -> EventsScreen(
-                    events = activeEvents,
+                    events = visibleEvents,
                     columns = columns,
                     selectedEventId = selectedEventId,
                     onSelectEvent = { selectedEventId = it },
                     onOpenCard = { cardTarget = it },
                     onEdit = { editTarget = it },
+                    onHide = { ev ->
+                        val hiddenEv = ev.copy(isHidden = true).normalized()
+                        val updatedAll = allEvents.map { if (it.id == hiddenEv.id) hiddenEv else it }
+                        allEvents = updatedAll
+                        if (selectedEventId == ev.id) selectedEventId = null
+                        repo.saveAllEvents(updatedAll)
+                        ReminderScheduler.schedule(ctx, hiddenEv)
+                        scope.launch { refreshAllWidgets(ctx) }
+                        Toast.makeText(ctx, ctx.getString(R.string.hidden_toast, hiddenEv.name), Toast.LENGTH_SHORT).show()
+                    },
                     onDelete = { ev ->
                         ReminderScheduler.cancel(ctx, ev)
                         val nowMs = System.currentTimeMillis()
@@ -1350,35 +1469,11 @@ fun AlNilAppRoot(
                         onToggleHidePrivateContent(hide)
                         scope.launch { refreshAllWidgets(ctx) }
                     },
+                    onOpenHiddenPeople = openHiddenPeople,
                     onOpenTrash = openTrash
                 )
             }
         }
-    }
-
-    if (showAdd || editTarget != null) {
-        AddOrEditEventDialog(
-            existing = editTarget,
-            onDismiss = {
-                showAdd = false
-                editTarget = null
-            },
-            onSave = { ev ->
-                val normalizedEv = ev.copy(deletedAt = null).normalized()
-                val updatedAll = if (editTarget != null) {
-                    allEvents.map { if (it.id == normalizedEv.id) normalizedEv else it }
-                } else {
-                    allEvents + normalizedEv
-                }
-                allEvents = updatedAll
-                repo.saveAllEvents(updatedAll)
-                ReminderScheduler.schedule(ctx, normalizedEv)
-                selectedEventId = normalizedEv.id
-                scope.launch { refreshAllWidgets(ctx) }
-                showAdd = false
-                editTarget = null
-            }
-        )
     }
 
     if (isTrashOpen) {
@@ -1407,6 +1502,63 @@ fun AlNilAppRoot(
                 allEvents = updatedAll
                 repo.saveAllEvents(updatedAll)
                 scope.launch { refreshAllWidgets(ctx) }
+            }
+        )
+    }
+
+    if (isHiddenPeopleOpen) {
+        HiddenPeopleDialog(
+            hiddenEvents = hiddenEvents,
+            onDismiss = onCloseHiddenPeople,
+            onUnhide = { ev ->
+                onRequestVerifyUnhide {
+                    val unhidden = ev.copy(isHidden = false).normalized()
+                    val updatedAll = allEvents.map { if (it.id == unhidden.id) unhidden else it }
+                    allEvents = updatedAll
+                    repo.saveAllEvents(updatedAll)
+                    ReminderScheduler.schedule(ctx, unhidden)
+                    scope.launch { refreshAllWidgets(ctx) }
+                    Toast.makeText(ctx, ctx.getString(R.string.unhidden_toast, unhidden.name), Toast.LENGTH_SHORT).show()
+                }
+            },
+            onOpenCard = { cardTarget = it },
+            onEdit = { editTarget = it },
+            onPermanentDelete = { ev ->
+                ReminderScheduler.cancel(ctx, ev)
+                val updatedAll = allEvents.filterNot { it.id == ev.id }
+                allEvents = updatedAll
+                repo.saveAllEvents(updatedAll)
+                scope.launch { refreshAllWidgets(ctx) }
+            }
+        )
+    }
+
+    if (showAdd || editTarget != null) {
+        AddOrEditEventDialog(
+            existing = editTarget,
+            onRequestVerifyUnhide = onRequestVerifyUnhide,
+            onDismiss = {
+                showAdd = false
+                editTarget = null
+            },
+            onSave = { ev ->
+                val normalizedEv = ev.copy(deletedAt = null).normalized()
+                val updatedAll = if (editTarget != null) {
+                    allEvents.map { if (it.id == normalizedEv.id) normalizedEv else it }
+                } else {
+                    allEvents + normalizedEv
+                }
+                allEvents = updatedAll
+                repo.saveAllEvents(updatedAll)
+                ReminderScheduler.schedule(ctx, normalizedEv)
+                if (normalizedEv.isHidden) {
+                    if (selectedEventId == normalizedEv.id) selectedEventId = null
+                } else {
+                    selectedEventId = normalizedEv.id
+                }
+                scope.launch { refreshAllWidgets(ctx) }
+                showAdd = false
+                editTarget = null
             }
         )
     }
@@ -1455,9 +1607,11 @@ fun EventsScreen(
     onSelectEvent: (String) -> Unit,
     onOpenCard: (BirthdayEvent) -> Unit,
     onEdit: (BirthdayEvent) -> Unit,
+    onHide: (BirthdayEvent) -> Unit,
     onDelete: (BirthdayEvent) -> Unit
 ) {
     var tick by remember { mutableLongStateOf(0L) }
+    var eventToHide by remember { mutableStateOf<BirthdayEvent?>(null) }
     var eventToDelete by remember { mutableStateOf<BirthdayEvent?>(null) }
     LaunchedEffect(Unit) { while (true) { delay(1000); tick++ } }
 
@@ -1608,6 +1762,13 @@ fun EventsScreen(
                                 IconButton(onClick = { onEdit(ev) }, modifier = Modifier.size(36.dp)) {
                                     Icon(Icons.Default.Edit, contentDescription = "تعديل", tint = MaterialTheme.colorScheme.primary)
                                 }
+                                IconButton(onClick = { eventToHide = ev }, modifier = Modifier.size(36.dp)) {
+                                    Icon(
+                                        Icons.Default.VisibilityOff,
+                                        contentDescription = stringResource(R.string.hide_btn),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                                 IconButton(onClick = { eventToDelete = ev }, modifier = Modifier.size(36.dp)) {
                                     Icon(
                                         Icons.Default.Delete,
@@ -1621,6 +1782,67 @@ fun EventsScreen(
                 }
             }
         }
+    }
+
+    eventToHide?.let { target ->
+        AlertDialog(
+            onDismissRequest = { eventToHide = null },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.VisibilityOff,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(30.dp)
+                )
+            },
+            title = {
+                Text(
+                    text = stringResource(R.string.confirm_hide_title),
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.confirm_hide_msg, target.name),
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onHide(target)
+                        eventToHide = null
+                    },
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+                    modifier = Modifier.heightIn(min = 44.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.hide_btn),
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            },
+            dismissButton = {
+                OutlinedButton(
+                    onClick = { eventToHide = null },
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                    modifier = Modifier.heightIn(min = 44.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.cancel_btn),
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+        )
     }
 
     eventToDelete?.let { target ->
@@ -1961,6 +2183,213 @@ fun TrashScreenDialog(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun HiddenPeopleDialog(
+    hiddenEvents: List<BirthdayEvent>,
+    onDismiss: () -> Unit,
+    onUnhide: (BirthdayEvent) -> Unit,
+    onOpenCard: (BirthdayEvent) -> Unit,
+    onEdit: (BirthdayEvent) -> Unit,
+    onPermanentDelete: (BirthdayEvent) -> Unit
+) {
+    var permanentDeleteTarget by remember { mutableStateOf<BirthdayEvent?>(null) }
+    val now = remember(hiddenEvents) { LocalDateTime.now() }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+            securePolicy = SecureFlagPolicy.SecureOn
+        )
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Scaffold(
+                contentWindowInsets = WindowInsets(0),
+                topBar = {
+                    Column(Modifier.fillMaxWidth()) {
+                        TopAppBar(
+                            windowInsets = WindowInsets(0),
+                            title = {
+                                Text(
+                                    text = stringResource(R.string.hidden_people_title),
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            navigationIcon = {
+                                IconButton(onClick = onDismiss) {
+                                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.cancel_btn))
+                                }
+                            }
+                        )
+                        HorizontalDivider()
+                    }
+                }
+            ) { pad ->
+                if (hiddenEvents.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .padding(pad)
+                            .fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.padding(horizontal = 24.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.VisibilityOff,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                                modifier = Modifier.size(56.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.hidden_people_empty_msg),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .padding(pad)
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(bottom = 24.dp)
+                    ) {
+                        items(hiddenEvents, key = { it.id }) { ev ->
+                            val q = ev.countdownParts(now)
+                            val formattedDob = String.format(Locale.US, "%02d/%02d/%04d", ev.day, ev.month, ev.year)
+                            val remainingLabel = when {
+                                ev.isBirthdayToday(now) -> "اليوم! 🎉"
+                                q.days == 0L -> "غداً • ${q.hours}س ${q.mins}د ⏰"
+                                q.days == 1L -> "متبقي 1 يوم"
+                                else -> "متبقي ${q.days} يوم"
+                            }
+
+                            ElevatedCard(
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = ev.name,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(if (ev.gender == Gender.FEMALE) "♀️" else "♂️")
+                                            Text(ev.cardLang.flag)
+                                        }
+                                    }
+                                    Text(
+                                        text = "🎂 $formattedDob • $remainingLabel",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    FlowRow(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Button(
+                                            onClick = { onUnhide(ev) },
+                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                            modifier = Modifier.heightIn(min = 44.dp)
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.unhide_btn),
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
+                                        FilledTonalButton(
+                                            onClick = { onOpenCard(ev) },
+                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                            modifier = Modifier.heightIn(min = 44.dp)
+                                        ) {
+                                            Text(
+                                                text = "🎉 ${stringResource(R.string.greet_btn)}",
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
+                                        OutlinedButton(
+                                            onClick = { onEdit(ev) },
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                            modifier = Modifier.heightIn(min = 44.dp)
+                                        ) {
+                                            Icon(Icons.Default.Edit, contentDescription = "تعديل", modifier = Modifier.size(18.dp))
+                                        }
+                                        OutlinedButton(
+                                            onClick = { permanentDeleteTarget = ev },
+                                            colors = ButtonDefaults.outlinedButtonColors(
+                                                contentColor = MaterialTheme.colorScheme.error
+                                            ),
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.7f)),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                            modifier = Modifier.heightIn(min = 44.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Delete,
+                                                contentDescription = stringResource(R.string.permanent_delete_btn),
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    permanentDeleteTarget?.let { target ->
+        ConfirmDeleteDialog(
+            message = stringResource(R.string.confirm_permanent_delete_msg, target.name),
+            confirmLabel = stringResource(R.string.permanent_delete_btn),
+            onConfirm = {
+                onPermanentDelete(target)
+                permanentDeleteTarget = null
+            },
+            onDismiss = { permanentDeleteTarget = null }
+        )
+    }
+}
+
 @Composable
 private fun CountdownBox(value: String, label: String, modifier: Modifier = Modifier) {
     Surface(shape = RoundedCornerShape(10.dp), tonalElevation = 4.dp, modifier = modifier) {
@@ -1986,7 +2415,8 @@ fun CardStudioDialog(event: BirthdayEvent, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
+            decorFitsSystemWindows = false,
+            securePolicy = if (event.isHidden) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit
         )
     ) {
         Surface(
@@ -2228,8 +2658,30 @@ fun SettingsScreen(
     onToneSettings: () -> Unit,
     onToggleAppLock: (Boolean) -> Unit,
     onToggleHidePrivateContent: (Boolean) -> Unit,
+    onOpenHiddenPeople: () -> Unit,
     onOpenTrash: () -> Unit
 ) {
+    val ctx = LocalContext.current
+    val versionInfo = remember(ctx) {
+        runCatching {
+            val pi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                ctx.packageManager.getPackageInfo(
+                    ctx.packageName,
+                    android.content.pm.PackageManager.PackageInfoFlags.of(0)
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                ctx.packageManager.getPackageInfo(ctx.packageName, 0)
+            }
+            val vName = pi.versionName ?: "1.0.16"
+            val vCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pi.longVersionCode else {
+                @Suppress("DEPRECATION")
+                pi.versionCode.toLong()
+            }
+            vName to String.format(Locale.US, "%d", vCode)
+        }.getOrElse { "1.0.16" to "17" }
+    }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -2301,6 +2753,52 @@ fun SettingsScreen(
             }
         }
 
+        /* ---------- بطاقة الأشخاص المخفيون 🔒 (بدون إظهار العدد من الخارج) ---------- */
+        ElevatedCard(
+            onClick = onOpenHiddenPeople,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.VisibilityOff,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = stringResource(R.string.hidden_people_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = stringResource(R.string.hidden_people_settings_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
         /* ---------- بطاقة سلة المحذوفات 🔒 (بدون إظهار عدد المحذوفات) ---------- */
         ElevatedCard(
             onClick = onOpenTrash,
@@ -2363,6 +2861,25 @@ fun SettingsScreen(
         Text("نغمة التذكير والنظام", fontWeight = FontWeight.Bold)
         Button(onClick = onToneSettings) { Text("🔔 اختيار نغمة التذكير من نغمات الهاتف", maxLines = 1, overflow = TextOverflow.Ellipsis) }
         Text("الوضع الداكن والفاتح ولغة التطبيق يتبعان إعدادات هاتفك تلقائياً.", style = MaterialTheme.typography.bodySmall)
+
+        HorizontalDivider()
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            tonalElevation = 2.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = stringResource(R.string.app_version_label, versionInfo.first, versionInfo.second),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp, horizontal = 16.dp)
+            )
+        }
+        Spacer(Modifier.height(8.dp))
     }
 }
 
@@ -2386,6 +2903,7 @@ private fun parseIntSafe(raw: String, fallback: Int): Int =
 @Composable
 fun AddOrEditEventDialog(
     existing: BirthdayEvent? = null,
+    onRequestVerifyUnhide: (() -> Unit) -> Unit = { it() },
     onDismiss: () -> Unit,
     onSave: (BirthdayEvent) -> Unit
 ) {
@@ -2397,6 +2915,7 @@ fun AddOrEditEventDialog(
     var month by remember(existing?.id) { mutableStateOf((existing?.month ?: 1).toString()) }
     var day by remember(existing?.id) { mutableStateOf((existing?.day ?: 15).toString()) }
     var repeatYearly by remember(existing?.id) { mutableStateOf(existing?.effectiveRepeatYearly ?: true) }
+    var isHidden by remember(existing?.id) { mutableStateOf(existing?.isHidden ?: false) }
     var gender by remember(existing?.id) { mutableStateOf(existing?.gender ?: Gender.MALE) }
     var cardLang by remember(existing?.id) { mutableStateOf(existing?.cardLang ?: CardLang.AR) }
     var langManuallyPicked by remember(existing?.id) { mutableStateOf(isEdit) }
@@ -2414,7 +2933,8 @@ fun AddOrEditEventDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
+            decorFitsSystemWindows = false,
+            securePolicy = if (existing?.isHidden == true || isHidden) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit
         )
     ) {
         Surface(
@@ -2487,7 +3007,8 @@ fun AddOrEditEventDialog(
                                             eventType = null,
                                             repeatYearly = repeatYearly,
                                             repeatYearlyConfigured = true,
-                                            reminderOffsetsMinutes = reminderList
+                                            reminderOffsetsMinutes = reminderList,
+                                            isHidden = isHidden
                                         ) ?: BirthdayEvent(
                                             name = name.trim(),
                                             year = finalYear,
@@ -2500,7 +3021,8 @@ fun AddOrEditEventDialog(
                                             eventType = null,
                                             repeatYearly = repeatYearly,
                                             repeatYearlyConfigured = true,
-                                            reminderOffsetsMinutes = reminderList
+                                            reminderOffsetsMinutes = reminderList,
+                                            isHidden = isHidden
                                         )
                                         onSave(saved)
                                     },
@@ -2642,6 +3164,47 @@ fun AddOrEditEventDialog(
                             Switch(
                                 checked = repeatYearly,
                                 onCheckedChange = { repeatYearly = it }
+                            )
+                        }
+                    }
+
+                    /* ---------- مفتاح الإخفاء من القائمة الرئيسية للخصوصية ---------- */
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        tonalElevation = 2.dp,
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = stringResource(R.string.hide_from_main_switch_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = stringResource(R.string.hide_from_main_switch_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = isHidden,
+                                onCheckedChange = { wantHide ->
+                                    if (!wantHide && existing?.isHidden == true) {
+                                        onRequestVerifyUnhide {
+                                            isHidden = false
+                                        }
+                                    } else {
+                                        isHidden = wantHide
+                                    }
+                                }
                             )
                         }
                     }

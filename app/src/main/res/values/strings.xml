@@ -43,4 +43,21 @@
     <string name="trash_auth_title">Confirm Trash Access</string>
     <string name="trash_auth_subtitle">Verify with fingerprint, pattern, or PIN to view deleted items</string>
     <string name="trash_lock_unavailable">Please enable screen lock or biometrics in device settings first to open Trash</string>
+    <string name="confirm_hide_title">Confirm Hide</string>
+    <string name="confirm_hide_msg">Hide %1$s from the main list?</string>
+    <string name="hide_btn">Hide</string>
+    <string name="hide_from_main_switch_title">🔒 Hide from main list for privacy</string>
+    <string name="hide_from_main_switch_desc">Hides this person from the main screen and widgets, and keeps their notifications private</string>
+    <string name="hidden_people_title">Hidden People 🔒</string>
+    <string name="hidden_people_settings_desc">View and manage privately hidden birthdays</string>
+    <string name="hidden_people_empty_msg">No hidden people right now</string>
+    <string name="hidden_auth_title">Confirm Access to Hidden People</string>
+    <string name="hidden_auth_subtitle">Verify with fingerprint, pattern, or PIN to view hidden people</string>
+    <string name="hidden_lock_unavailable">Please enable screen lock or biometrics in device settings first to access Hidden People</string>
+    <string name="unhide_btn">Show 👁️</string>
+    <string name="unhide_auth_title">Confirm Unhiding Person</string>
+    <string name="unhide_auth_subtitle">Verify with fingerprint, pattern, or PIN to show this person in the main list</string>
+    <string name="hidden_toast">%1$s hidden for privacy</string>
+    <string name="unhidden_toast">%1$s returned to main list</string>
+    <string name="app_version_label">Version v%1$s (%2$s)</string>
 </resources>

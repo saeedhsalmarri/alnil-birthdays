@@ -43,4 +43,21 @@
     <string name="trash_auth_title">ट्रैश प्रवेश की पुष्टि करें</string>
     <string name="trash_auth_subtitle">हटाए गए आइटम देखने के लिए फ़िंगरप्रिंट, पैटर्न या पिन से सत्यापित करें</string>
     <string name="trash_lock_unavailable">ट्रैश खोलने के लिए कृपया पहले डिवाइस सेटिंग्स में स्क्रीन लॉक या बायोमेट्रिक्स चालू करें</string>
+    <string name="confirm_hide_title">छिपाने की पुष्टि करें</string>
+    <string name="confirm_hide_msg">%1$s को मुख्य सूची से छिपाएं?</string>
+    <string name="hide_btn">छिपाएं</string>
+    <string name="hide_from_main_switch_title">🔒 गोपनीयता के लिए मुख्य सूची से छिपाएं</string>
+    <string name="hide_from_main_switch_desc">इस व्यक्ति को मुख्य स्क्रीन और विजेट से छिपाता है और सूचनाएं निजी रखता है</string>
+    <string name="hidden_people_title">छिपे हुए लोग 🔒</string>
+    <string name="hidden_people_settings_desc">निजी रूप से छिपे हुए जन्मदिन प्रबंधित करें</string>
+    <string name="hidden_people_empty_msg">अभी कोई छिपा हुआ व्यक्ति नहीं है</string>
+    <string name="hidden_auth_title">छिपे हुए लोगों तक प्रवेश की पुष्टि</string>
+    <string name="hidden_auth_subtitle">छिपे हुए लोगों को देखने के लिए फ़िंगरप्रिंट, पैटर्न या पिन से सत्यापित करें</string>
+    <string name="hidden_lock_unavailable">छिपे हुए लोगों को देखने के लिए पहले डिवाइस सेटिंग्स में स्क्रीन लॉक या बायोमेट्रिक्स चालू करें</string>
+    <string name="unhide_btn">दिखाएं 👁️</string>
+    <string name="unhide_auth_title">दिखाने की पुष्टि करें</string>
+    <string name="unhide_auth_subtitle">इस व्यक्ति को मुख्य सूची में वापस लाने के लिए फ़िंगरप्रिंट, पैटर्न या पिन से सत्यापित करें</string>
+    <string name="hidden_toast">%1$s को गोपनीयता के लिए छिपाया गया</string>
+    <string name="unhidden_toast">%1$s मुख्य सूची में वापस आ गए</string>
+    <string name="app_version_label">संस्करण v%1$s (%2$s)</string>
 </resources>

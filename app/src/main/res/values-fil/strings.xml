@@ -43,4 +43,21 @@
     <string name="trash_auth_title">Kumpirmahin ang Pagpasok sa Basurahan</string>
     <string name="trash_auth_subtitle">Mag-verify gamit ang fingerprint, pattern, o PIN upang makita ang mga naburang item</string>
     <string name="trash_lock_unavailable">I-enable muna ang screen lock o biometrics sa mga setting ng device upang buksan ang Basurahan</string>
+    <string name="confirm_hide_title">Kumpirmahin ang Pagtago</string>
+    <string name="confirm_hide_msg">Itago si %1$s mula sa pangunahing listahan?</string>
+    <string name="hide_btn">Itago</string>
+    <string name="hide_from_main_switch_title">🔒 Itago sa pangunahing listahan para sa privacy</string>
+    <string name="hide_from_main_switch_desc">Itinatago ang taong ito sa pangunahing screen at widget at ginagawang pribado ang mga abiso</string>
+    <string name="hidden_people_title">Mga Nakatagong Tao 🔒</string>
+    <string name="hidden_people_settings_desc">Tingnan at pamahalaan ang mga pribadong nakatagong kaarawan</string>
+    <string name="hidden_people_empty_msg">Walang nakatagong tao sa ngayon</string>
+    <string name="hidden_auth_title">Kumpirmahin ang Pagpasok sa Nakatagong Listahan</string>
+    <string name="hidden_auth_subtitle">Mag-verify gamit ang fingerprint, pattern, o PIN upang makita ang mga nakatagong tao</string>
+    <string name="hidden_lock_unavailable">I-enable muna ang screen lock o biometrics sa mga setting ng device upang buksan ito</string>
+    <string name="unhide_btn">Ipakita 👁️</string>
+    <string name="unhide_auth_title">Kumpirmahin ang Pagpapakita</string>
+    <string name="unhide_auth_subtitle">Mag-verify gamit ang fingerprint, pattern, o PIN upang ibalik sa pangunahing listahan</string>
+    <string name="hidden_toast">Naitago si %1$s para sa privacy</string>
+    <string name="unhidden_toast">Naibalik si %1$s sa pangunahing listahan</string>
+    <string name="app_version_label">Bersyon v%1$s (%2$s)</string>
 </resources>
