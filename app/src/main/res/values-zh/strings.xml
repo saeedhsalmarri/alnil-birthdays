@@ -19,4 +19,9 @@
     <string name="biometric_prompt_subtitle">使用指纹、面部、PIN、图案或密码</string>
     <string name="notif_locked_public_text">🎂 您有一条生日提醒 — 打开应用查看详情</string>
     <string name="widget_locked_message">应用已锁定 — 点击解锁</string>
+    <string name="confirm_delete_title">确认删除</string>
+    <string name="confirm_delete_birthday_msg">确定要删除 %1$s 的生日吗？</string>
+    <string name="confirm_delete_card_msg">确定要删除这张已保存的贺卡吗？</string>
+    <string name="delete_btn">删除</string>
+    <string name="cancel_btn">取消</string>
 </resources>

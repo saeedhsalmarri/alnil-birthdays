@@ -19,4 +19,9 @@
     <string name="biometric_prompt_subtitle">استخدم البصمة أو الوجه أو النمط أو الرقم السري</string>
     <string name="notif_locked_public_text">🎂 لديك تذكير بعيد ميلاد — افتح التطبيق لعرض التفاصيل</string>
     <string name="widget_locked_message">التطبيق مقفل — اضغط لفتح القفل</string>
+    <string name="confirm_delete_title">تأكيد الحذف</string>
+    <string name="confirm_delete_birthday_msg">هل أنت متأكد من حذف عيد ميلاد %1$s؟</string>
+    <string name="confirm_delete_card_msg">هل أنت متأكد من حذف هذه البطاقة المحفوظة؟</string>
+    <string name="delete_btn">حذف</string>
+    <string name="cancel_btn">إلغاء</string>
 </resources>

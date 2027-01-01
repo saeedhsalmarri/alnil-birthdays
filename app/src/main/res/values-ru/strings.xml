@@ -19,4 +19,9 @@
     <string name="biometric_prompt_subtitle">Используйте отпечаток, лицо, PIN, графический ключ или пароль</string>
     <string name="notif_locked_public_text">🎂 У вас есть напоминание о дне рождения — откройте приложение для подробностей</string>
     <string name="widget_locked_message">Приложение заблокировано — нажмите, чтобы открыть</string>
+    <string name="confirm_delete_title">Подтвердите удаление</string>
+    <string name="confirm_delete_birthday_msg">Вы уверены, что хотите удалить день рождения %1$s?</string>
+    <string name="confirm_delete_card_msg">Вы уверены, что хотите удалить эту сохранённую открытку?</string>
+    <string name="delete_btn">Удалить</string>
+    <string name="cancel_btn">Отмена</string>
 </resources>

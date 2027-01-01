@@ -19,4 +19,9 @@
     <string name="biometric_prompt_subtitle">Utilisez l\'empreinte, le visage, le code ou le schéma</string>
     <string name="notif_locked_public_text">🎂 Vous avez un rappel d\'anniversaire — ouvrez l\'application pour voir les détails</string>
     <string name="widget_locked_message">Application verrouillée — appuyer pour déverrouiller</string>
+    <string name="confirm_delete_title">Confirmer la suppression</string>
+    <string name="confirm_delete_birthday_msg">Voulez-vous vraiment supprimer l\'anniversaire de %1$s ?</string>
+    <string name="confirm_delete_card_msg">Voulez-vous vraiment supprimer cette carte enregistrée ?</string>
+    <string name="delete_btn">Supprimer</string>
+    <string name="cancel_btn">Annuler</string>
 </resources>

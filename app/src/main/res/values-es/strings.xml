@@ -19,4 +19,9 @@
     <string name="biometric_prompt_subtitle">Usa huella, rostro, PIN, patrón o contraseña</string>
     <string name="notif_locked_public_text">🎂 Tienes un recordatorio de cumpleaños — abre la aplicación para ver los detalles</string>
     <string name="widget_locked_message">App bloqueada — toca para desbloquear</string>
+    <string name="confirm_delete_title">Confirmar eliminación</string>
+    <string name="confirm_delete_birthday_msg">¿Seguro que deseas eliminar el cumpleaños de %1$s?</string>
+    <string name="confirm_delete_card_msg">¿Seguro que deseas eliminar esta tarjeta guardada?</string>
+    <string name="delete_btn">Eliminar</string>
+    <string name="cancel_btn">Cancelar</string>
 </resources>

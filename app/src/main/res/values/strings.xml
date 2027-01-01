@@ -19,4 +19,9 @@
     <string name="biometric_prompt_subtitle">Use fingerprint, face, PIN, pattern, or password</string>
     <string name="notif_locked_public_text">🎂 You have a birthday reminder — open the app to view details</string>
     <string name="widget_locked_message">App locked — tap to unlock</string>
+    <string name="confirm_delete_title">Confirm Delete</string>
+    <string name="confirm_delete_birthday_msg">Are you sure you want to delete %1$s\'s birthday?</string>
+    <string name="confirm_delete_card_msg">Are you sure you want to delete this saved card?</string>
+    <string name="delete_btn">Delete</string>
+    <string name="cancel_btn">Cancel</string>
 </resources>

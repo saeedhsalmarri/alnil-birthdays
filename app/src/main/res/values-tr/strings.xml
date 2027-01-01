@@ -19,4 +19,9 @@
     <string name="biometric_prompt_subtitle">Parmak izi, yüz, PIN, desen veya şifre kullanın</string>
     <string name="notif_locked_public_text">🎂 Bir doğum günü hatırlatıcınız var — detayları görmek için uygulamayı açın</string>
     <string name="widget_locked_message">Uygulama kilitli — açmak için dokunun</string>
+    <string name="confirm_delete_title">Silmeyi Onayla</string>
+    <string name="confirm_delete_birthday_msg">%1$s adlı kişinin doğum gününü silmek istediğinize emin misiniz?</string>
+    <string name="confirm_delete_card_msg">Bu kayıtlı kartı silmek istediğinize emin misiniz?</string>
+    <string name="delete_btn">Sil</string>
+    <string name="cancel_btn">İptal</string>
 </resources>

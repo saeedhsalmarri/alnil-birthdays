@@ -19,4 +19,9 @@
     <string name="biometric_prompt_subtitle">Fingerabdruck, Gesicht, PIN, Muster oder Passwort verwenden</string>
     <string name="notif_locked_public_text">🎂 Du hast eine Geburtstagserinnerung — öffne die App für Details</string>
     <string name="widget_locked_message">App gesperrt — zum Entsperren tippen</string>
+    <string name="confirm_delete_title">Löschen bestätigen</string>
+    <string name="confirm_delete_birthday_msg">Möchtest du den Geburtstag von %1$s wirklich löschen?</string>
+    <string name="confirm_delete_card_msg">Möchtest du diese gespeicherte Karte wirklich löschen?</string>
+    <string name="delete_btn">Löschen</string>
+    <string name="cancel_btn">Abbrechen</string>
 </resources>

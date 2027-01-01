@@ -19,4 +19,9 @@
     <string name="biometric_prompt_subtitle">فنگر پرنٹ، چہرہ، پیٹرن یا پن استعمال کریں</string>
     <string name="notif_locked_public_text">🎂 آپ کے پاس سالگرہ کی یاد دہانی ہے — تفصیلات دیکھنے کے لیے ایپ کھولیں</string>
     <string name="widget_locked_message">ایپ مقفل ہے — ان لاک کرنے کے لیے ٹیپ کریں</string>
+    <string name="confirm_delete_title">حذف کی تصدیق</string>
+    <string name="confirm_delete_birthday_msg">کیا آپ واقعی %1$s کی سالگرہ حذف کرنا چاہتے ہیں؟</string>
+    <string name="confirm_delete_card_msg">کیا آپ واقعی یہ محفوظ کارڈ حذف کرنا چاہتے ہیں؟</string>
+    <string name="delete_btn">حذف کریں</string>
+    <string name="cancel_btn">منسوخ کریں</string>
 </resources>

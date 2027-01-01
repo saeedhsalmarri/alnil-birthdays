@@ -19,4 +19,9 @@
     <string name="biometric_prompt_subtitle">Gumamit ng fingerprint, mukha, PIN, pattern, o password</string>
     <string name="notif_locked_public_text">🎂 Mayroon kang paalala ng kaarawan — buksan ang app upang makita ang mga detalye</string>
     <string name="widget_locked_message">Naka-lock ang app — pindutin upang i-unlock</string>
+    <string name="confirm_delete_title">Kumpirmahin ang Pagbura</string>
+    <string name="confirm_delete_birthday_msg">Sigurado ka bang gusto mong burahin ang kaarawan ni %1$s?</string>
+    <string name="confirm_delete_card_msg">Sigurado ka bang gusto mong burahin ang naka-save na kard na ito?</string>
+    <string name="delete_btn">Burahin</string>
+    <string name="cancel_btn">Kanselahin</string>
 </resources>

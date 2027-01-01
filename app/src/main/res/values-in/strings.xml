@@ -19,4 +19,9 @@
     <string name="biometric_prompt_subtitle">Gunakan sidik jari, wajah, PIN, pola, atau sandi</string>
     <string name="notif_locked_public_text">🎂 Anda memiliki pengingat ulang tahun — buka aplikasi untuk melihat detail</string>
     <string name="widget_locked_message">Aplikasi terkunci — ketuk untuk membuka</string>
+    <string name="confirm_delete_title">Konfirmasi Hapus</string>
+    <string name="confirm_delete_birthday_msg">Apakah Anda yakin ingin menghapus ulang tahun %1$s?</string>
+    <string name="confirm_delete_card_msg">Apakah Anda yakin ingin menghapus kartu tersimpan ini?</string>
+    <string name="delete_btn">Hapus</string>
+    <string name="cancel_btn">Batal</string>
 </resources>

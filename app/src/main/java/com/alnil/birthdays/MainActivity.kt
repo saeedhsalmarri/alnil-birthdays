@@ -1283,6 +1283,7 @@ fun EventsScreen(
     onDelete: (BirthdayEvent) -> Unit
 ) {
     var tick by remember { mutableLongStateOf(0L) }
+    var eventToDelete by remember { mutableStateOf<BirthdayEvent?>(null) }
     LaunchedEffect(Unit) { while (true) { delay(1000); tick++ } }
 
     val now = remember(tick) { LocalDateTime.now() }
@@ -1432,8 +1433,12 @@ fun EventsScreen(
                                 IconButton(onClick = { onEdit(ev) }, modifier = Modifier.size(36.dp)) {
                                     Icon(Icons.Default.Edit, contentDescription = "تعديل", tint = MaterialTheme.colorScheme.primary)
                                 }
-                                IconButton(onClick = { onDelete(ev) }, modifier = Modifier.size(36.dp)) {
-                                    Icon(Icons.Default.Delete, contentDescription = "حذف", tint = MaterialTheme.colorScheme.error)
+                                IconButton(onClick = { eventToDelete = ev }, modifier = Modifier.size(36.dp)) {
+                                    Icon(
+                                        Icons.Default.Delete,
+                                        contentDescription = stringResource(R.string.delete_btn),
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
                                 }
                             }
                         }
@@ -1442,6 +1447,84 @@ fun EventsScreen(
             }
         }
     }
+
+    eventToDelete?.let { target ->
+        ConfirmDeleteDialog(
+            message = stringResource(R.string.confirm_delete_birthday_msg, target.name),
+            onConfirm = {
+                onDelete(target)
+                eventToDelete = null
+            },
+            onDismiss = { eventToDelete = null }
+        )
+    }
+}
+
+@Composable
+fun ConfirmDeleteDialog(
+    message: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.Default.DeleteForever,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(32.dp)
+            )
+        },
+        title = {
+            Text(
+                text = stringResource(R.string.confirm_delete_title),
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+        },
+        text = {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = ComposeColor.White
+                ),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+                modifier = Modifier.heightIn(min = 44.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.delete_btn),
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        },
+        dismissButton = {
+            OutlinedButton(
+                onClick = onDismiss,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                modifier = Modifier.heightIn(min = 44.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.cancel_btn),
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+    )
 }
 
 @Composable
@@ -1660,6 +1743,8 @@ fun CardStudioDialog(event: BirthdayEvent, onDismiss: () -> Unit) {
 fun SavedCardsScreen() {
     val ctx = LocalContext.current
     var files by remember { mutableStateOf(File(ctx.filesDir, "saved_cards").listFiles()?.sortedByDescending { it.lastModified() } ?: emptyList()) }
+    var cardToDelete by remember { mutableStateOf<File?>(null) }
+
     if (files.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("لا توجد بطاقات محفوظة بعد") }
     } else {
@@ -1671,12 +1756,30 @@ fun SavedCardsScreen() {
                         bmp?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp))) }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             IconButton(onClick = { bmp?.let { CardStudioEngine.shareCard(ctx, it, "🎂", false) } }) { Icon(Icons.Default.Share, null) }
-                            IconButton(onClick = { f.delete(); files = files.filterNot { it == f } }) { Icon(Icons.Default.Delete, null) }
+                            IconButton(onClick = { cardToDelete = f }) {
+                                Icon(
+                                    Icons.Default.Delete,
+                                    contentDescription = stringResource(R.string.delete_btn),
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            }
                         }
                     }
                 }
             }
         }
+    }
+
+    cardToDelete?.let { target ->
+        ConfirmDeleteDialog(
+            message = stringResource(R.string.confirm_delete_card_msg),
+            onConfirm = {
+                target.delete()
+                files = files.filterNot { it == target }
+                cardToDelete = null
+            },
+            onDismiss = { cardToDelete = null }
+        )
     }
 }
 

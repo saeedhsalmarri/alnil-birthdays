@@ -19,4 +19,9 @@
     <string name="biometric_prompt_subtitle">फ़िंगरप्रिंट, फेस, पिन, पैटर्न या पासवर्ड का उपयोग करें</string>
     <string name="notif_locked_public_text">🎂 आपके पास एक जन्मदिन रिमाइंडर है — विवरण देखने के लिए ऐप खोलें</string>
     <string name="widget_locked_message">ऐप लॉक है — अनलॉक करने के लिए टैप करें</string>
+    <string name="confirm_delete_title">हटाने की पुष्टि करें</string>
+    <string name="confirm_delete_birthday_msg">क्या आप वाकई %1$s का जन्मदिन हटाना चाहते हैं?</string>
+    <string name="confirm_delete_card_msg">क्या आप वाकई यह सहेजा गया कार्ड हटाना चाहते हैं?</string>
+    <string name="delete_btn">हटाएं</string>
+    <string name="cancel_btn">रद्द करें</string>
 </resources>
