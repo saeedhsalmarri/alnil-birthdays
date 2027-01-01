@@ -24,4 +24,19 @@
     <string name="confirm_delete_card_msg">क्या आप वाकई यह सहेजा गया कार्ड हटाना चाहते हैं?</string>
     <string name="delete_btn">हटाएं</string>
     <string name="cancel_btn">रद्द करें</string>
+    <string name="confirm_move_to_trash_msg">क्या आप वाकई %1$s का जन्मदिन ट्रैश में भेजना चाहते हैं? यह 30 दिनों के बाद स्थायी रूप से हटा दिया जाएगा।</string>
+    <string name="move_to_trash_btn">ट्रैश में भेजें</string>
+    <string name="trash_title">ट्रैश 🗑️</string>
+    <string name="trash_with_count">ट्रैश (%1$s)</string>
+    <string name="trash_settings_desc">30 दिनों के भीतर हटाए गए जन्मदिन पुनर्स्थापित करें</string>
+    <string name="trash_auto_delete_notice">यहाँ मौजूद आइटम 30 दिनों के बाद अपने आप स्थायी रूप से हटा दिए जाते हैं।</string>
+    <string name="trash_empty_msg">ट्रैश खाली है</string>
+    <string name="trash_days_remaining">स्थायी रूप से हटने में %1$s दिन शेष</string>
+    <string name="trash_deletes_today">आज स्थायी रूप से हट जाएगा</string>
+    <string name="restore_btn">पुनर्स्थापित ↩️</string>
+    <string name="permanent_delete_btn">स्थायी हटाएं 🗑️</string>
+    <string name="confirm_permanent_delete_msg">क्या आप वाकई %1$s को स्थायी रूप से हटाना चाहते हैं? इसे वापस नहीं लाया जा सकता।</string>
+    <string name="empty_trash_btn">ट्रैश खाली करें</string>
+    <string name="confirm_empty_trash_msg">क्या आप वाकई ट्रैश के सभी %1$s आइटम स्थायी रूप से हटाना चाहते हैं? इसे वापस नहीं लाया जा सकता।</string>
+    <string name="restored_toast">%1$s पुनर्स्थापित किया गया</string>
 </resources>

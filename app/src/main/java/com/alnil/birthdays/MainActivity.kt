@@ -19,6 +19,7 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -138,6 +139,9 @@ enum class CardLang(val flag: String, val label: String) {
     FIL("🇵🇭", "Filipino")
 }
 
+const val TRASH_RETENTION_DAYS = 30L
+const val TRASH_RETENTION_MILLIS = TRASH_RETENTION_DAYS * 24L * 60L * 60L * 1000L
+
 data class BirthdayEvent(
     val id: String = UUID.randomUUID().toString(),
     val name: String,
@@ -151,10 +155,28 @@ data class BirthdayEvent(
     val eventType: String? = null,
     val repeatYearly: Boolean = true,
     val repeatYearlyConfigured: Boolean? = null,
-    val reminderOffsetsMinutes: List<Long>? = null
+    val reminderOffsetsMinutes: List<Long>? = null,
+    val deletedAt: Long? = null
 ) {
     val isLegacyCountdown: Boolean
         get() = eventType.equals("COUNTDOWN", ignoreCase = true)
+
+    val isDeleted: Boolean
+        get() = deletedAt != null
+
+    fun isExpiredInTrash(nowMillis: Long = System.currentTimeMillis()): Boolean {
+        val deleted = deletedAt ?: return false
+        return (nowMillis - deleted) >= TRASH_RETENTION_MILLIS
+    }
+
+    fun trashDaysRemaining(nowMillis: Long = System.currentTimeMillis()): Int {
+        val deleted = deletedAt ?: return TRASH_RETENTION_DAYS.toInt()
+        val remainingMs = (deleted + TRASH_RETENTION_MILLIS) - nowMillis
+        if (remainingMs < 86_400_000L) return 0
+        return ((remainingMs + 86_400_000L - 1L) / 86_400_000L)
+            .toInt()
+            .coerceIn(1, TRASH_RETENTION_DAYS.toInt())
+    }
 
     val effectiveRepeatYearly: Boolean
         get() = if (repeatYearlyConfigured == true) repeatYearly else true
@@ -185,7 +207,8 @@ data class BirthdayEvent(
             repeatYearlyConfigured = true,
             remindDayBefore = resolvedReminders.contains(1440L),
             remindOnDay = resolvedReminders.contains(0L),
-            reminderOffsetsMinutes = resolvedReminders
+            reminderOffsetsMinutes = resolvedReminders,
+            deletedAt = deletedAt
         )
     }
 
@@ -267,43 +290,65 @@ fun detectLanguage(name: String): CardLang {
     return CardLang.EN
 }
 
-/* ==================== التخزين المحلي ==================== */
+/* ==================== التخزين المحلي وسلة المحذوفات ==================== */
 
 class EventRepository(context: Context) {
     private val prefs = context.getSharedPreferences("alnil_birthdays_prefs", Context.MODE_PRIVATE)
     private val gson = Gson()
 
-    fun loadEvents(): List<BirthdayEvent> {
+    fun loadAllEvents(nowMillis: Long = System.currentTimeMillis()): List<BirthdayEvent> {
         val json = prefs.getString("events", null) ?: return defaultEvents()
         val type = object : TypeToken<List<BirthdayEvent>>() {}.type
         return runCatching {
             gson.fromJson<List<BirthdayEvent>>(json, type)
-                ?.filterNot { it.isLegacyCountdown }
+                ?.filterNot { it.isLegacyCountdown || it.isExpiredInTrash(nowMillis) }
                 ?.map { it.normalized() }
                 ?: defaultEvents()
         }.getOrElse { defaultEvents() }
     }
 
-    fun cleanupLegacyCountdowns(context: Context) {
-        val json = prefs.getString("events", null) ?: return
+    fun loadEvents(nowMillis: Long = System.currentTimeMillis()): List<BirthdayEvent> =
+        loadAllEvents(nowMillis).filterNot { it.isDeleted }
+
+    fun loadTrashedEvents(nowMillis: Long = System.currentTimeMillis()): List<BirthdayEvent> =
+        loadAllEvents(nowMillis)
+            .filter { it.isDeleted }
+            .sortedByDescending { it.deletedAt ?: 0L }
+
+    fun purgeExpiredTrash(context: Context, nowMillis: Long = System.currentTimeMillis()): List<BirthdayEvent> {
+        val json = prefs.getString("events", null) ?: return defaultEvents()
         val type = object : TypeToken<List<BirthdayEvent>>() {}.type
-        val raw = runCatching { gson.fromJson<List<BirthdayEvent>>(json, type) }.getOrNull() ?: return
-        val (legacyCountdowns, birthdays) = raw.partition { it.isLegacyCountdown }
-        if (legacyCountdowns.isNotEmpty()) {
-            legacyCountdowns.forEach { ev ->
-                if (ev.id.isNotBlank()) {
-                    ReminderScheduler.cancelById(context, ev.id)
-                }
+        val raw = runCatching { gson.fromJson<List<BirthdayEvent>>(json, type) }.getOrNull() ?: return defaultEvents()
+
+        val removed = mutableListOf<BirthdayEvent>()
+        val kept = mutableListOf<BirthdayEvent>()
+        for (ev in raw) {
+            if (ev.isLegacyCountdown || ev.isExpiredInTrash(nowMillis)) {
+                removed.add(ev)
+            } else {
+                kept.add(ev.normalized())
             }
-            saveEvents(birthdays.map { it.normalized() })
         }
-        val validIds = birthdays.mapNotNull { it.id.takeIf(String::isNotBlank) }.toSet()
-        ReminderScheduler.cancelOrphanedAlarms(context, validIds)
+
+        removed.forEach { ev ->
+            if (ev.id.isNotBlank()) ReminderScheduler.cancelById(context, ev.id)
+        }
+        kept.filter { it.isDeleted }.forEach { ev ->
+            if (ev.id.isNotBlank()) ReminderScheduler.cancelById(context, ev.id)
+        }
+
+        if (removed.isNotEmpty()) {
+            saveAllEvents(kept)
+        }
+
+        val activeIds = kept.filterNot { it.isDeleted }.mapNotNull { it.id.takeIf(String::isNotBlank) }.toSet()
+        ReminderScheduler.cancelOrphanedAlarms(context, activeIds)
+        return kept
     }
 
-    fun saveEvents(list: List<BirthdayEvent>) {
+    fun saveAllEvents(list: List<BirthdayEvent>) {
         val cleaned = list.filterNot { it.isLegacyCountdown }.map { it.normalized() }
-        prefs.edit().putString("events", gson.toJson(cleaned)).apply()
+        prefs.edit().putString("events", gson.toJson(cleaned)).commit()
     }
 
     fun getColumns(): Int = prefs.getInt("columns", 2)
@@ -467,7 +512,7 @@ object ReminderScheduler {
     fun rescheduleAll(context: Context) {
         ensureChannel(context)
         val repo = EventRepository(context)
-        repo.cleanupLegacyCountdowns(context)
+        repo.purgeExpiredTrash(context)
         val now = LocalDateTime.now()
         repo.loadEvents().forEach { ev ->
             schedule(context, ev, now)
@@ -477,7 +522,7 @@ object ReminderScheduler {
     fun schedule(context: Context, event: BirthdayEvent, now: LocalDateTime = LocalDateTime.now()) {
         ensureChannel(context)
         cancel(context, event)
-        if (event.isLegacyCountdown) return
+        if (event.isLegacyCountdown || event.isDeleted) return
         val ev = event.normalized()
 
         val am = context.getSystemService(AlarmManager::class.java)
@@ -558,7 +603,14 @@ class ReminderReceiver : BroadcastReceiver() {
         ReminderScheduler.ensureChannel(context)
         val name = intent.getStringExtra("name") ?: return
         val eventId = intent.getStringExtra("eventId") ?: name
-        val savedEvent = EventRepository(context).loadEvents().firstOrNull { it.id == eventId }
+        val repo = EventRepository(context)
+        val allEvents = repo.loadAllEvents()
+        val matched = allEvents.firstOrNull { it.id == eventId }
+        if (matched != null && matched.isDeleted) {
+            ReminderScheduler.cancelById(context, eventId)
+            return
+        }
+        val savedEvent = matched?.takeUnless { it.isDeleted }
 
         val age = intent.getIntExtra("age", savedEvent?.turningAge() ?: 1)
         val legacyDayBefore = intent.getBooleanExtra("dayBefore", true)
@@ -1127,15 +1179,29 @@ fun AlNilAppRoot(
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var events by remember { mutableStateOf(repo.loadEvents().sortedBy { it.sortKey() }) }
+    var allEvents by remember { mutableStateOf(repo.loadAllEvents()) }
+    val activeEvents = remember(allEvents) {
+        val now = LocalDateTime.now()
+        allEvents.filterNot { it.isDeleted }.sortedBy { it.sortKey(now) }
+    }
+    val trashedEvents = remember(allEvents) {
+        allEvents.filter { it.isDeleted }.sortedByDescending { it.deletedAt ?: 0L }
+    }
     var columns by remember { mutableIntStateOf(repo.getColumns()) }
     var tab by remember { mutableIntStateOf(0) }
     var selectedEventId by remember { mutableStateOf<String?>(null) }
     var showAdd by remember { mutableStateOf(false) }
+    var showTrash by remember { mutableStateOf(false) }
     var editTarget by remember { mutableStateOf<BirthdayEvent?>(null) }
     var cardTarget by remember { mutableStateOf<BirthdayEvent?>(null) }
 
+    val openTrash: () -> Unit = {
+        allEvents = repo.purgeExpiredTrash(ctx)
+        showTrash = true
+    }
+
     LaunchedEffect(Unit) {
+        allEvents = repo.purgeExpiredTrash(ctx)
         refreshAllWidgets(ctx)
     }
 
@@ -1144,6 +1210,25 @@ fun AlNilAppRoot(
             TopAppBar(
                 title = { Text("🎂 ${stringResource(R.string.app_name)}", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 actions = {
+                    IconButton(onClick = openTrash) {
+                        if (trashedEvents.isNotEmpty()) {
+                            BadgedBox(
+                                badge = {
+                                    Badge {
+                                        Text(
+                                            text = String.format(Locale.US, "%d", trashedEvents.size),
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                            ) {
+                                Icon(Icons.Default.DeleteOutline, contentDescription = stringResource(R.string.trash_title))
+                            }
+                        } else {
+                            Icon(Icons.Default.DeleteOutline, contentDescription = stringResource(R.string.trash_title))
+                        }
+                    }
                     IconButton(onClick = {
                         columns = if (columns == 1) 2 else 1
                         repo.setColumns(columns)
@@ -1174,7 +1259,7 @@ fun AlNilAppRoot(
         Box(Modifier.padding(pad).fillMaxSize()) {
             when (tab) {
                 0 -> EventsScreen(
-                    events = events,
+                    events = activeEvents,
                     columns = columns,
                     selectedEventId = selectedEventId,
                     onSelectEvent = { selectedEventId = it },
@@ -1182,9 +1267,13 @@ fun AlNilAppRoot(
                     onEdit = { editTarget = it },
                     onDelete = { ev ->
                         ReminderScheduler.cancel(ctx, ev)
-                        events = events.filterNot { it.id == ev.id }
+                        val nowMs = System.currentTimeMillis()
+                        val updatedAll = allEvents.map {
+                            if (it.id == ev.id) it.copy(deletedAt = nowMs) else it
+                        }
+                        allEvents = updatedAll
                         if (selectedEventId == ev.id) selectedEventId = null
-                        repo.saveEvents(events)
+                        repo.saveAllEvents(updatedAll)
                         scope.launch { refreshAllWidgets(ctx) }
                     }
                 )
@@ -1194,6 +1283,7 @@ fun AlNilAppRoot(
                     columns = columns,
                     isAppLockEnabled = isAppLockEnabled,
                     hidePrivateContent = hidePrivateContent,
+                    trashCount = trashedEvents.size,
                     onTheme = onThemeChange,
                     onCols = { columns = it; repo.setColumns(it) },
                     onToneSettings = { ReminderScheduler.openSystemToneSettings(ctx) },
@@ -1205,7 +1295,8 @@ fun AlNilAppRoot(
                     onToggleHidePrivateContent = { hide ->
                         onToggleHidePrivateContent(hide)
                         scope.launch { refreshAllWidgets(ctx) }
-                    }
+                    },
+                    onOpenTrash = openTrash
                 )
             }
         }
@@ -1219,15 +1310,14 @@ fun AlNilAppRoot(
                 editTarget = null
             },
             onSave = { ev ->
-                val normalizedEv = ev.normalized()
-                val now = LocalDateTime.now()
-                val updated = if (editTarget != null) {
-                    events.map { if (it.id == normalizedEv.id) normalizedEv else it }
+                val normalizedEv = ev.copy(deletedAt = null).normalized()
+                val updatedAll = if (editTarget != null) {
+                    allEvents.map { if (it.id == normalizedEv.id) normalizedEv else it }
                 } else {
-                    events + normalizedEv
-                }.sortedBy { it.sortKey(now) }
-                events = updated
-                repo.saveEvents(updated)
+                    allEvents + normalizedEv
+                }
+                allEvents = updatedAll
+                repo.saveAllEvents(updatedAll)
                 ReminderScheduler.schedule(ctx, normalizedEv)
                 selectedEventId = normalizedEv.id
                 scope.launch { refreshAllWidgets(ctx) }
@@ -1236,6 +1326,37 @@ fun AlNilAppRoot(
             }
         )
     }
+
+    if (showTrash) {
+        TrashScreenDialog(
+            trashedEvents = trashedEvents,
+            onDismiss = { showTrash = false },
+            onRestore = { ev ->
+                val restored = ev.copy(deletedAt = null).normalized()
+                val updatedAll = allEvents.map { if (it.id == restored.id) restored else it }
+                allEvents = updatedAll
+                repo.saveAllEvents(updatedAll)
+                ReminderScheduler.schedule(ctx, restored)
+                scope.launch { refreshAllWidgets(ctx) }
+                Toast.makeText(ctx, ctx.getString(R.string.restored_toast, restored.name), Toast.LENGTH_SHORT).show()
+            },
+            onPermanentDelete = { ev ->
+                ReminderScheduler.cancel(ctx, ev)
+                val updatedAll = allEvents.filterNot { it.id == ev.id }
+                allEvents = updatedAll
+                repo.saveAllEvents(updatedAll)
+                scope.launch { refreshAllWidgets(ctx) }
+            },
+            onEmptyTrash = {
+                trashedEvents.forEach { ReminderScheduler.cancel(ctx, it) }
+                val updatedAll = allEvents.filterNot { it.isDeleted }
+                allEvents = updatedAll
+                repo.saveAllEvents(updatedAll)
+                scope.launch { refreshAllWidgets(ctx) }
+            }
+        )
+    }
+
     cardTarget?.let { ev -> CardStudioDialog(event = ev, onDismiss = { cardTarget = null }) }
 }
 
@@ -1450,7 +1571,8 @@ fun EventsScreen(
 
     eventToDelete?.let { target ->
         ConfirmDeleteDialog(
-            message = stringResource(R.string.confirm_delete_birthday_msg, target.name),
+            message = stringResource(R.string.confirm_move_to_trash_msg, target.name),
+            confirmLabel = stringResource(R.string.move_to_trash_btn),
             onConfirm = {
                 onDelete(target)
                 eventToDelete = null
@@ -1463,6 +1585,7 @@ fun EventsScreen(
 @Composable
 fun ConfirmDeleteDialog(
     message: String,
+    confirmLabel: String = stringResource(R.string.delete_btn),
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -1502,7 +1625,7 @@ fun ConfirmDeleteDialog(
                 modifier = Modifier.heightIn(min = 44.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.delete_btn),
+                    text = confirmLabel,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     softWrap = false
@@ -1525,6 +1648,262 @@ fun ConfirmDeleteDialog(
             }
         }
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun TrashScreenDialog(
+    trashedEvents: List<BirthdayEvent>,
+    onDismiss: () -> Unit,
+    onRestore: (BirthdayEvent) -> Unit,
+    onPermanentDelete: (BirthdayEvent) -> Unit,
+    onEmptyTrash: () -> Unit
+) {
+    var permanentDeleteTarget by remember { mutableStateOf<BirthdayEvent?>(null) }
+    var showEmptyConfirm by remember { mutableStateOf(false) }
+    val nowMs = remember(trashedEvents) { System.currentTimeMillis() }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Scaffold(
+                contentWindowInsets = WindowInsets(0),
+                topBar = {
+                    Column(Modifier.fillMaxWidth()) {
+                        TopAppBar(
+                            windowInsets = WindowInsets(0),
+                            title = {
+                                Text(
+                                    text = stringResource(R.string.trash_title),
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            navigationIcon = {
+                                IconButton(onClick = onDismiss) {
+                                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.cancel_btn))
+                                }
+                            },
+                            actions = {
+                                if (trashedEvents.isNotEmpty()) {
+                                    TextButton(
+                                        onClick = { showEmptyConfirm = true },
+                                        colors = ButtonDefaults.textButtonColors(
+                                            contentColor = MaterialTheme.colorScheme.error
+                                        )
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.empty_trash_btn),
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                            }
+                        )
+                        HorizontalDivider()
+                    }
+                }
+            ) { pad ->
+                Column(
+                    modifier = Modifier
+                        .padding(pad)
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    /* ---------- تنبيه الحذف التلقائي بعد 30 يوماً ---------- */
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.trash_auto_delete_notice),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                    }
+
+                    if (trashedEvents.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.DeleteOutline,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                                    modifier = Modifier.size(56.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.trash_empty_msg),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            contentPadding = PaddingValues(bottom = 24.dp)
+                        ) {
+                            items(trashedEvents, key = { it.id }) { ev ->
+                                val daysLeft = ev.trashDaysRemaining(nowMs)
+                                val formattedDob = String.format(Locale.US, "%02d/%02d/%04d", ev.day, ev.month, ev.year)
+                                val remainingText = if (daysLeft <= 0) {
+                                    stringResource(R.string.trash_deletes_today)
+                                } else {
+                                    stringResource(
+                                        R.string.trash_days_remaining,
+                                        String.format(Locale.US, "%d", daysLeft)
+                                    )
+                                }
+
+                                ElevatedCard(
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = ev.name,
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                Text(if (ev.gender == Gender.FEMALE) "♀️" else "♂️")
+                                                Text(ev.cardLang.flag)
+                                            }
+                                        }
+                                        Text(
+                                            text = "🎂 $formattedDob",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            text = remainingText,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (daysLeft <= 3) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                                        )
+                                        Spacer(Modifier.height(4.dp))
+                                        FlowRow(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Button(
+                                                onClick = { onRestore(ev) },
+                                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                                modifier = Modifier.heightIn(min = 44.dp)
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.restore_btn),
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
+                                            OutlinedButton(
+                                                onClick = { permanentDeleteTarget = ev },
+                                                colors = ButtonDefaults.outlinedButtonColors(
+                                                    contentColor = MaterialTheme.colorScheme.error
+                                                ),
+                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.7f)),
+                                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                                modifier = Modifier.heightIn(min = 44.dp)
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.permanent_delete_btn),
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    permanentDeleteTarget?.let { target ->
+        ConfirmDeleteDialog(
+            message = stringResource(R.string.confirm_permanent_delete_msg, target.name),
+            confirmLabel = stringResource(R.string.permanent_delete_btn),
+            onConfirm = {
+                onPermanentDelete(target)
+                permanentDeleteTarget = null
+            },
+            onDismiss = { permanentDeleteTarget = null }
+        )
+    }
+
+    if (showEmptyConfirm) {
+        ConfirmDeleteDialog(
+            message = stringResource(
+                R.string.confirm_empty_trash_msg,
+                String.format(Locale.US, "%d", trashedEvents.size)
+            ),
+            confirmLabel = stringResource(R.string.empty_trash_btn),
+            onConfirm = {
+                onEmptyTrash()
+                showEmptyConfirm = false
+            },
+            onDismiss = { showEmptyConfirm = false }
+        )
+    }
 }
 
 @Composable
@@ -1789,11 +2168,13 @@ fun SettingsScreen(
     columns: Int,
     isAppLockEnabled: Boolean,
     hidePrivateContent: Boolean,
+    trashCount: Int,
     onTheme: (Int) -> Unit,
     onCols: (Int) -> Unit,
     onToneSettings: () -> Unit,
     onToggleAppLock: (Boolean) -> Unit,
-    onToggleHidePrivateContent: (Boolean) -> Unit
+    onToggleHidePrivateContent: (Boolean) -> Unit,
+    onOpenTrash: () -> Unit
 ) {
     Column(
         Modifier
@@ -1863,6 +2244,52 @@ fun SettingsScreen(
                         )
                     }
                 }
+            }
+        }
+
+        /* ---------- بطاقة سلة المحذوفات 🗑️ ---------- */
+        ElevatedCard(
+            onClick = onOpenTrash,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.DeleteOutline,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "${stringResource(R.string.trash_with_count, String.format(Locale.US, "%d", trashCount))} 🗑️",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = stringResource(R.string.trash_settings_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
 

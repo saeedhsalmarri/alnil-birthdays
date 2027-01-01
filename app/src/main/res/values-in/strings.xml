@@ -24,4 +24,19 @@
     <string name="confirm_delete_card_msg">Apakah Anda yakin ingin menghapus kartu tersimpan ini?</string>
     <string name="delete_btn">Hapus</string>
     <string name="cancel_btn">Batal</string>
+    <string name="confirm_move_to_trash_msg">Apakah Anda yakin ingin memindahkan ulang tahun %1$s ke Sampah? Akan dihapus permanen setelah 30 hari.</string>
+    <string name="move_to_trash_btn">Pindah ke Sampah</string>
+    <string name="trash_title">Sampah 🗑️</string>
+    <string name="trash_with_count">Sampah (%1$s)</string>
+    <string name="trash_settings_desc">Pulihkan ulang tahun yang dihapus dalam 30 hari</string>
+    <string name="trash_auto_delete_notice">Item di sini akan dihapus secara permanen dan otomatis setelah 30 hari.</string>
+    <string name="trash_empty_msg">Sampah kosong</string>
+    <string name="trash_days_remaining">Tersisa %1$s hari sebelum dihapus permanen</string>
+    <string name="trash_deletes_today">Dihapus permanen hari ini</string>
+    <string name="restore_btn">Pulihkan ↩️</string>
+    <string name="permanent_delete_btn">Hapus Permanen 🗑️</string>
+    <string name="confirm_permanent_delete_msg">Apakah Anda yakin ingin menghapus %1$s secara permanen? Tindakan ini tidak dapat dibatalkan.</string>
+    <string name="empty_trash_btn">Kosongkan Sampah</string>
+    <string name="confirm_empty_trash_msg">Apakah Anda yakin ingin menghapus permanen semua %1$s item di Sampah? Tindakan ini tidak dapat dibatalkan.</string>
+    <string name="restored_toast">%1$s dipulihkan</string>
 </resources>

@@ -24,4 +24,19 @@
     <string name="confirm_delete_card_msg">Sigurado ka bang gusto mong burahin ang naka-save na kard na ito?</string>
     <string name="delete_btn">Burahin</string>
     <string name="cancel_btn">Kanselahin</string>
+    <string name="confirm_move_to_trash_msg">Sigurado ka bang gusto mong ilipat ang kaarawan ni %1$s sa Basurahan? Permanente itong mabubura pagkalipas ng 30 araw.</string>
+    <string name="move_to_trash_btn">Ilipat sa Basurahan</string>
+    <string name="trash_title">Basurahan 🗑️</string>
+    <string name="trash_with_count">Basurahan (%1$s)</string>
+    <string name="trash_settings_desc">Ibalik ang mga naburang kaarawan sa loob ng 30 araw</string>
+    <string name="trash_auto_delete_notice">Awtomatiko at permanenteng nabubura ang mga item dito pagkalipas ng 30 araw.</string>
+    <string name="trash_empty_msg">Walang laman ang Basurahan</string>
+    <string name="trash_days_remaining">%1$s araw na natitira bago permanenteng mabura</string>
+    <string name="trash_deletes_today">Permanenteng mabubura ngayon</string>
+    <string name="restore_btn">Ibalik ↩️</string>
+    <string name="permanent_delete_btn">Burahin Nang Tuluyan 🗑️</string>
+    <string name="confirm_permanent_delete_msg">Sigurado ka bang gusto mong permanenteng burahin si %1$s? Hindi na ito maibabalik.</string>
+    <string name="empty_trash_btn">Alisan ang Basurahan</string>
+    <string name="confirm_empty_trash_msg">Sigurado ka bang gusto mong permanenteng burahin ang lahat ng %1$s item sa Basurahan? Hindi na ito maibabalik.</string>
+    <string name="restored_toast">Naibalik si %1$s</string>
 </resources>

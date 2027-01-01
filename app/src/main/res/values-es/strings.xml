@@ -24,4 +24,19 @@
     <string name="confirm_delete_card_msg">¿Seguro que deseas eliminar esta tarjeta guardada?</string>
     <string name="delete_btn">Eliminar</string>
     <string name="cancel_btn">Cancelar</string>
+    <string name="confirm_move_to_trash_msg">¿Seguro que deseas mover el cumpleaños de %1$s a la papelera? Se eliminará definitivamente tras 30 días.</string>
+    <string name="move_to_trash_btn">Mover a la papelera</string>
+    <string name="trash_title">Papelera 🗑️</string>
+    <string name="trash_with_count">Papelera (%1$s)</string>
+    <string name="trash_settings_desc">Recuperar cumpleaños eliminados dentro de 30 días</string>
+    <string name="trash_auto_delete_notice">Los elementos aquí se eliminan de forma permanente y automática tras 30 días.</string>
+    <string name="trash_empty_msg">La papelera está vacía</string>
+    <string name="trash_days_remaining">Quedan %1$s días para la eliminación definitiva</string>
+    <string name="trash_deletes_today">Se elimina definitivamente hoy</string>
+    <string name="restore_btn">Restaurar ↩️</string>
+    <string name="permanent_delete_btn">Eliminar 🗑️</string>
+    <string name="confirm_permanent_delete_msg">¿Seguro que deseas eliminar definitivamente a %1$s? Esta acción no se puede deshacer.</string>
+    <string name="empty_trash_btn">Vaciar papelera</string>
+    <string name="confirm_empty_trash_msg">¿Seguro que deseas eliminar definitivamente todos los %1$s elementos de la papelera? Esta acción no se puede deshacer.</string>
+    <string name="restored_toast">%1$s restaurado</string>
 </resources>

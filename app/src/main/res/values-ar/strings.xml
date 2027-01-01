@@ -24,4 +24,19 @@
     <string name="confirm_delete_card_msg">هل أنت متأكد من حذف هذه البطاقة المحفوظة؟</string>
     <string name="delete_btn">حذف</string>
     <string name="cancel_btn">إلغاء</string>
+    <string name="confirm_move_to_trash_msg">هل أنت متأكد من نقل عيد ميلاد %1$s إلى سلة المحذوفات؟ سيُحذف نهائياً بعد 30 يوماً.</string>
+    <string name="move_to_trash_btn">نقل للسلة</string>
+    <string name="trash_title">سلة المحذوفات 🗑️</string>
+    <string name="trash_with_count">سلة المحذوفات (%1$s)</string>
+    <string name="trash_settings_desc">استعادة أعياد الميلاد المحذوفة خلال 30 يوماً</string>
+    <string name="trash_auto_delete_notice">تُحذف العناصر الموجودة هنا نهائياً تلقائياً بعد مرور 30 يوماً</string>
+    <string name="trash_empty_msg">سلة المحذوفات فارغة</string>
+    <string name="trash_days_remaining">متبقي %1$s يوم للحذف النهائي</string>
+    <string name="trash_deletes_today">يُحذف نهائياً اليوم</string>
+    <string name="restore_btn">استعادة ↩️</string>
+    <string name="permanent_delete_btn">حذف نهائي 🗑️</string>
+    <string name="confirm_permanent_delete_msg">هل أنت متأكد من الحذف النهائي لـ %1$s؟ لا يمكن التراجع عن هذا الإجراء.</string>
+    <string name="empty_trash_btn">إفراغ السلة</string>
+    <string name="confirm_empty_trash_msg">هل أنت متأكد من الحذف النهائي لجميع العناصر (%1$s) في سلة المحذوفات؟ لا يمكن التراجع عن هذا الإجراء.</string>
+    <string name="restored_toast">تمت استعادة %1$s</string>
 </resources>

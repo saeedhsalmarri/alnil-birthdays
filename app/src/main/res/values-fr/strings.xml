@@ -24,4 +24,19 @@
     <string name="confirm_delete_card_msg">Voulez-vous vraiment supprimer cette carte enregistrée ?</string>
     <string name="delete_btn">Supprimer</string>
     <string name="cancel_btn">Annuler</string>
+    <string name="confirm_move_to_trash_msg">Voulez-vous déplacer l\'anniversaire de %1$s vers la corbeille ? Il sera supprimé définitivement après 30 jours.</string>
+    <string name="move_to_trash_btn">Mettre à la corbeille</string>
+    <string name="trash_title">Corbeille 🗑️</string>
+    <string name="trash_with_count">Corbeille (%1$s)</string>
+    <string name="trash_settings_desc">Restaurer les anniversaires supprimés sous 30 jours</string>
+    <string name="trash_auto_delete_notice">Les éléments ici sont supprimés définitivement et automatiquement après 30 jours.</string>
+    <string name="trash_empty_msg">La corbeille est vide</string>
+    <string name="trash_days_remaining">%1$s jours restants avant suppression définitive</string>
+    <string name="trash_deletes_today">Suppression définitive aujourd\'hui</string>
+    <string name="restore_btn">Restaurer ↩️</string>
+    <string name="permanent_delete_btn">Supprimer 🗑️</string>
+    <string name="confirm_permanent_delete_msg">Voulez-vous vraiment supprimer définitivement %1$s ? Cette action est irréversible.</string>
+    <string name="empty_trash_btn">Vider la corbeille</string>
+    <string name="confirm_empty_trash_msg">Voulez-vous vraiment supprimer définitivement les %1$s éléments de la corbeille ? Cette action est irréversible.</string>
+    <string name="restored_toast">%1$s restauré</string>
 </resources>

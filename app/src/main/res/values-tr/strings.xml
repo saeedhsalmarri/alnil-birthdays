@@ -24,4 +24,19 @@
     <string name="confirm_delete_card_msg">Bu kayıtlı kartı silmek istediğinize emin misiniz?</string>
     <string name="delete_btn">Sil</string>
     <string name="cancel_btn">İptal</string>
+    <string name="confirm_move_to_trash_msg">%1$s adlı kişinin doğum gününü çöp kutusuna taşımak istediğinize emin misiniz? 30 gün sonra kalıcı olarak silinir.</string>
+    <string name="move_to_trash_btn">Çöpe Taşı</string>
+    <string name="trash_title">Çöp Kutusu 🗑️</string>
+    <string name="trash_with_count">Çöp Kutusu (%1$s)</string>
+    <string name="trash_settings_desc">Silinen doğum günlerini 30 gün içinde geri yükleyin</string>
+    <string name="trash_auto_delete_notice">Buradaki öğeler 30 gün sonra otomatik ve kalıcı olarak silinir.</string>
+    <string name="trash_empty_msg">Çöp kutusu boş</string>
+    <string name="trash_days_remaining">Kalıcı silinmeye %1$s gün kaldı</string>
+    <string name="trash_deletes_today">Bugün kalıcı olarak siliniyor</string>
+    <string name="restore_btn">Geri Yükle ↩️</string>
+    <string name="permanent_delete_btn">Kalıcı Sil 🗑️</string>
+    <string name="confirm_permanent_delete_msg">%1$s kalıcı olarak silinsin mi? Bu işlem geri alınamaz.</string>
+    <string name="empty_trash_btn">Çöpü Boşalt</string>
+    <string name="confirm_empty_trash_msg">Çöp kutusundaki tüm %1$s öğe kalıcı olarak silinsin mi? Bu işlem geri alınamaz.</string>
+    <string name="restored_toast">%1$s geri yüklendi</string>
 </resources>

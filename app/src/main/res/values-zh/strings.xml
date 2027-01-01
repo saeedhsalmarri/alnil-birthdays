@@ -24,4 +24,19 @@
     <string name="confirm_delete_card_msg">确定要删除这张已保存的贺卡吗？</string>
     <string name="delete_btn">删除</string>
     <string name="cancel_btn">取消</string>
+    <string name="confirm_move_to_trash_msg">确定要将 %1$s 的生日移至回收站吗？30 天后将永久删除。</string>
+    <string name="move_to_trash_btn">移至回收站</string>
+    <string name="trash_title">回收站 🗑️</string>
+    <string name="trash_with_count">回收站 (%1$s)</string>
+    <string name="trash_settings_desc">30 天内可恢复已删除的生日</string>
+    <string name="trash_auto_delete_notice">此处的项目将在 30 天后自动永久删除。</string>
+    <string name="trash_empty_msg">回收站为空</string>
+    <string name="trash_days_remaining">距离永久删除还剩 %1$s 天</string>
+    <string name="trash_deletes_today">今天将永久删除</string>
+    <string name="restore_btn">恢复 ↩️</string>
+    <string name="permanent_delete_btn">永久删除 🗑️</string>
+    <string name="confirm_permanent_delete_msg">确定要永久删除 %1$s 吗？此操作无法撤销。</string>
+    <string name="empty_trash_btn">清空回收站</string>
+    <string name="confirm_empty_trash_msg">确定要永久删除回收站中的全部 %1$s 个项目吗？此操作无法撤销。</string>
+    <string name="restored_toast">已恢复 %1$s</string>
 </resources>

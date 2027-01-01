@@ -24,4 +24,19 @@
     <string name="confirm_delete_card_msg">Вы уверены, что хотите удалить эту сохранённую открытку?</string>
     <string name="delete_btn">Удалить</string>
     <string name="cancel_btn">Отмена</string>
+    <string name="confirm_move_to_trash_msg">Переместить день рождения %1$s в корзину? Запись будет удалена навсегда через 30 дней.</string>
+    <string name="move_to_trash_btn">В корзину</string>
+    <string name="trash_title">Корзина 🗑️</string>
+    <string name="trash_with_count">Корзина (%1$s)</string>
+    <string name="trash_settings_desc">Восстановление удалённых дней рождения в течение 30 дней</string>
+    <string name="trash_auto_delete_notice">Элементы здесь автоматически удаляются навсегда через 30 дней.</string>
+    <string name="trash_empty_msg">Корзина пуста</string>
+    <string name="trash_days_remaining">Осталось %1$s дн. до окончательного удаления</string>
+    <string name="trash_deletes_today">Будет удалено навсегда сегодня</string>
+    <string name="restore_btn">Восстановить ↩️</string>
+    <string name="permanent_delete_btn">Удалить навсегда 🗑️</string>
+    <string name="confirm_permanent_delete_msg">Вы уверены, что хотите навсегда удалить %1$s? Это действие нельзя отменить.</string>
+    <string name="empty_trash_btn">Очистить корзину</string>
+    <string name="confirm_empty_trash_msg">Вы уверены, что хотите навсегда удалить все %1$s элементов в корзине? Это действие нельзя отменить.</string>
+    <string name="restored_toast">%1$s восстановлен</string>
 </resources>

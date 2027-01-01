@@ -24,4 +24,19 @@
     <string name="confirm_delete_card_msg">Möchtest du diese gespeicherte Karte wirklich löschen?</string>
     <string name="delete_btn">Löschen</string>
     <string name="cancel_btn">Abbrechen</string>
+    <string name="confirm_move_to_trash_msg">Möchtest du den Geburtstag von %1$s in den Papierkorb verschieben? Er wird nach 30 Tagen endgültig gelöscht.</string>
+    <string name="move_to_trash_btn">In Papierkorb</string>
+    <string name="trash_title">Papierkorb 🗑️</string>
+    <string name="trash_with_count">Papierkorb (%1$s)</string>
+    <string name="trash_settings_desc">Gelöschte Geburtstage innerhalb von 30 Tagen wiederherstellen</string>
+    <string name="trash_auto_delete_notice">Elemente hier werden nach 30 Tagen automatisch und endgültig gelöscht.</string>
+    <string name="trash_empty_msg">Papierkorb ist leer</string>
+    <string name="trash_days_remaining">Noch %1$s Tage bis zur endgültigen Löschung</string>
+    <string name="trash_deletes_today">Wird heute endgültig gelöscht</string>
+    <string name="restore_btn">Wiederherstellen ↩️</string>
+    <string name="permanent_delete_btn">Endgültig löschen 🗑️</string>
+    <string name="confirm_permanent_delete_msg">Möchtest du %1$s wirklich endgültig löschen? Dies kann nicht rückgängig gemacht werden.</string>
+    <string name="empty_trash_btn">Papierkorb leeren</string>
+    <string name="confirm_empty_trash_msg">Möchtest du wirklich alle %1$s Elemente im Papierkorb endgültig löschen? Dies kann nicht rückgängig gemacht werden.</string>
+    <string name="restored_toast">%1$s wiederhergestellt</string>
 </resources>
