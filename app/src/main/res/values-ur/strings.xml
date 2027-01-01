@@ -39,4 +39,8 @@
     <string name="empty_trash_btn">ٹوکری خالی کریں</string>
     <string name="confirm_empty_trash_msg">کیا آپ واقعی ردی کی ٹوکری کے تمام %1$s آئٹمز مستقل طور پر حذف کرنا چاہتے ہیں؟ یہ عمل واپس نہیں ہو سکتا۔</string>
     <string name="restored_toast">%1$s کو بحال کر دیا گیا</string>
+    <string name="trash_settings_title">ردی کی ٹوکری 🔒</string>
+    <string name="trash_auth_title">ردی کی ٹوکری تک رسائی کی تصدیق</string>
+    <string name="trash_auth_subtitle">حذف شدہ آئٹمز دیکھنے کے لیے فنگر پرنٹ، پیٹرن یا پن سے تصدیق کریں</string>
+    <string name="trash_lock_unavailable">ردی کی ٹوکری کھولنے کے لیے براہ کرم پہلے ڈیوائس کی ترتیبات میں اسکرین لاک یا بایومیٹرکس فعال کریں</string>
 </resources>

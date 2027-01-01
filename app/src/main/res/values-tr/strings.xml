@@ -39,4 +39,8 @@
     <string name="empty_trash_btn">Çöpü Boşalt</string>
     <string name="confirm_empty_trash_msg">Çöp kutusundaki tüm %1$s öğe kalıcı olarak silinsin mi? Bu işlem geri alınamaz.</string>
     <string name="restored_toast">%1$s geri yüklendi</string>
+    <string name="trash_settings_title">Çöp Kutusu 🔒</string>
+    <string name="trash_auth_title">Çöp Kutusu Girişini Onayla</string>
+    <string name="trash_auth_subtitle">Silinen öğeleri görmek için parmak izi, desen veya PIN ile doğrulayın</string>
+    <string name="trash_lock_unavailable">Çöp kutusunu açmak için lütfen önce cihaz ayarlarından ekran kilidi veya biyometriyi etkinleştirin</string>
 </resources>

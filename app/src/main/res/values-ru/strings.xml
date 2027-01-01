@@ -39,4 +39,8 @@
     <string name="empty_trash_btn">Очистить корзину</string>
     <string name="confirm_empty_trash_msg">Вы уверены, что хотите навсегда удалить все %1$s элементов в корзине? Это действие нельзя отменить.</string>
     <string name="restored_toast">%1$s восстановлен</string>
+    <string name="trash_settings_title">Корзина 🔒</string>
+    <string name="trash_auth_title">Подтвердите вход в корзину</string>
+    <string name="trash_auth_subtitle">Подтвердите отпечатком, графическим ключом или PIN-кодом, чтобы открыть удалённые записи</string>
+    <string name="trash_lock_unavailable">Сначала включите блокировку экрана или биометрию в настройках устройства, чтобы открыть корзину</string>
 </resources>

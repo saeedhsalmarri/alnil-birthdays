@@ -39,4 +39,8 @@
     <string name="empty_trash_btn">Vaciar papelera</string>
     <string name="confirm_empty_trash_msg">¿Seguro que deseas eliminar definitivamente todos los %1$s elementos de la papelera? Esta acción no se puede deshacer.</string>
     <string name="restored_toast">%1$s restaurado</string>
+    <string name="trash_settings_title">Papelera 🔒</string>
+    <string name="trash_auth_title">Confirmar acceso a la papelera</string>
+    <string name="trash_auth_subtitle">Verifica con huella, patrón o PIN para ver los elementos eliminados</string>
+    <string name="trash_lock_unavailable">Activa primero el bloqueo de pantalla o la biometría en los ajustes del dispositivo para abrir la papelera</string>
 </resources>

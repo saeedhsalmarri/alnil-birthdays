@@ -39,4 +39,8 @@
     <string name="empty_trash_btn">Alisan ang Basurahan</string>
     <string name="confirm_empty_trash_msg">Sigurado ka bang gusto mong permanenteng burahin ang lahat ng %1$s item sa Basurahan? Hindi na ito maibabalik.</string>
     <string name="restored_toast">Naibalik si %1$s</string>
+    <string name="trash_settings_title">Basurahan 🔒</string>
+    <string name="trash_auth_title">Kumpirmahin ang Pagpasok sa Basurahan</string>
+    <string name="trash_auth_subtitle">Mag-verify gamit ang fingerprint, pattern, o PIN upang makita ang mga naburang item</string>
+    <string name="trash_lock_unavailable">I-enable muna ang screen lock o biometrics sa mga setting ng device upang buksan ang Basurahan</string>
 </resources>

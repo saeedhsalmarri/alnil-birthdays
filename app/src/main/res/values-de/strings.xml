@@ -39,4 +39,8 @@
     <string name="empty_trash_btn">Papierkorb leeren</string>
     <string name="confirm_empty_trash_msg">Möchtest du wirklich alle %1$s Elemente im Papierkorb endgültig löschen? Dies kann nicht rückgängig gemacht werden.</string>
     <string name="restored_toast">%1$s wiederhergestellt</string>
+    <string name="trash_settings_title">Papierkorb 🔒</string>
+    <string name="trash_auth_title">Zugriff auf Papierkorb bestätigen</string>
+    <string name="trash_auth_subtitle">Mit Fingerabdruck, Muster oder PIN bestätigen, um gelöschte Elemente anzuzeigen</string>
+    <string name="trash_lock_unavailable">Bitte aktiviere zuerst eine Displaysperre oder Biometrie in den Geräteeinstellungen, um den Papierkorb zu öffnen</string>
 </resources>

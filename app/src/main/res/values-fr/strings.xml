@@ -39,4 +39,8 @@
     <string name="empty_trash_btn">Vider la corbeille</string>
     <string name="confirm_empty_trash_msg">Voulez-vous vraiment supprimer définitivement les %1$s éléments de la corbeille ? Cette action est irréversible.</string>
     <string name="restored_toast">%1$s restauré</string>
+    <string name="trash_settings_title">Corbeille 🔒</string>
+    <string name="trash_auth_title">Confirmer l\'accès à la corbeille</string>
+    <string name="trash_auth_subtitle">Vérifiez par empreinte, schéma ou code PIN pour voir les éléments supprimés</string>
+    <string name="trash_lock_unavailable">Activez d\'abord le verrouillage d\'écran ou la biométrie dans les paramètres pour ouvrir la corbeille</string>
 </resources>

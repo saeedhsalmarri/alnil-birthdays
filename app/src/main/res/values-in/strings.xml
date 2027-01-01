@@ -39,4 +39,8 @@
     <string name="empty_trash_btn">Kosongkan Sampah</string>
     <string name="confirm_empty_trash_msg">Apakah Anda yakin ingin menghapus permanen semua %1$s item di Sampah? Tindakan ini tidak dapat dibatalkan.</string>
     <string name="restored_toast">%1$s dipulihkan</string>
+    <string name="trash_settings_title">Sampah 🔒</string>
+    <string name="trash_auth_title">Konfirmasi Akses Sampah</string>
+    <string name="trash_auth_subtitle">Verifikasi dengan sidik jari, pola, atau PIN untuk melihat item terhapus</string>
+    <string name="trash_lock_unavailable">Aktifkan kunci layar atau biometrik di pengaturan perangkat terlebih dahulu untuk membuka Sampah</string>
 </resources>

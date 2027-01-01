@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -397,18 +398,30 @@ object AppLockAuthenticator {
         }
 
     fun canAuthenticate(context: Context): Boolean {
-        val status = BiometricManager.from(context).canAuthenticate(allowedAuthenticators())
-        return status == BiometricManager.BIOMETRIC_SUCCESS
+        val biometricStatus = BiometricManager.from(context).canAuthenticate(allowedAuthenticators())
+        if (biometricStatus == BiometricManager.BIOMETRIC_SUCCESS) return true
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            val km = context.getSystemService(KeyguardManager::class.java)
+            if (km?.isDeviceSecure == true) return true
+        }
+        return false
     }
 
     fun authenticate(
         activity: FragmentActivity,
+        title: String = activity.getString(R.string.biometric_prompt_title),
+        subtitle: String = activity.getString(R.string.biometric_prompt_subtitle),
+        requireDeviceLock: Boolean = false,
         onStarted: () -> Unit,
         onSuccess: () -> Unit,
         onErrorOrCancelled: () -> Unit
     ) {
         if (!canAuthenticate(activity)) {
-            onSuccess()
+            if (requireDeviceLock) {
+                onErrorOrCancelled()
+            } else {
+                onSuccess()
+            }
             return
         }
         onStarted()
@@ -428,12 +441,16 @@ object AppLockAuthenticator {
                 }
             }
         )
-        val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(activity.getString(R.string.biometric_prompt_title))
-            .setSubtitle(activity.getString(R.string.biometric_prompt_subtitle))
-            .setAllowedAuthenticators(allowedAuthenticators())
-            .build()
-        runCatching { prompt.authenticate(promptInfo) }.onFailure { onErrorOrCancelled() }
+        val builder = BiometricPrompt.PromptInfo.Builder()
+            .setTitle(title)
+            .setSubtitle(subtitle)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            builder.setAllowedAuthenticators(allowedAuthenticators())
+        } else {
+            @Suppress("DEPRECATION")
+            builder.setDeviceCredentialAllowed(true)
+        }
+        runCatching { prompt.authenticate(builder.build()) }.onFailure { onErrorOrCancelled() }
     }
 }
 
@@ -988,6 +1005,7 @@ class MainActivity : FragmentActivity() {
     private var isAppLockEnabled by mutableStateOf(false)
     private var hidePrivateContent by mutableStateOf(true)
     private var isUnlocked by mutableStateOf(true)
+    private var isTrashOpen by mutableStateOf(false)
     private var authInProgress = false
     private var promptShownForCurrentLock = false
 
@@ -1000,6 +1018,10 @@ class MainActivity : FragmentActivity() {
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
+    }
+
+    private fun refreshSecureWindowFlag() {
+        updateSecureWindowFlag(isAppLockEnabled || isTrashOpen)
     }
 
     private fun triggerUnlockPrompt() {
@@ -1018,14 +1040,48 @@ class MainActivity : FragmentActivity() {
         )
     }
 
+    private fun requestOpenTrash(onVerified: () -> Unit) {
+        if (authInProgress) return
+        if (!AppLockAuthenticator.canAuthenticate(this)) {
+            Toast.makeText(
+                this,
+                getString(R.string.trash_lock_unavailable),
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        AppLockAuthenticator.authenticate(
+            activity = this,
+            title = getString(R.string.trash_auth_title),
+            subtitle = getString(R.string.trash_auth_subtitle),
+            requireDeviceLock = true,
+            onStarted = { authInProgress = true },
+            onSuccess = {
+                authInProgress = false
+                onVerified()
+                isTrashOpen = true
+                refreshSecureWindowFlag()
+            },
+            onErrorOrCancelled = {
+                authInProgress = false
+            }
+        )
+    }
+
+    private fun closeTrash() {
+        isTrashOpen = false
+        refreshSecureWindowFlag()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val sec = SecurityPreferences(this)
         isAppLockEnabled = sec.isAppLockEnabled
         hidePrivateContent = sec.hidePrivateContent
         isUnlocked = !isAppLockEnabled
+        isTrashOpen = false
         promptShownForCurrentLock = false
-        updateSecureWindowFlag(isAppLockEnabled)
+        refreshSecureWindowFlag()
 
         ReminderScheduler.ensureChannel(this)
         ReminderScheduler.rescheduleAll(this)
@@ -1054,6 +1110,9 @@ class MainActivity : FragmentActivity() {
                         },
                         isAppLockEnabled = isAppLockEnabled,
                         hidePrivateContent = hidePrivateContent,
+                        isTrashOpen = isTrashOpen,
+                        onRequestOpenTrash = { onVerified -> requestOpenTrash(onVerified) },
+                        onCloseTrash = { closeTrash() },
                         onToggleAppLock = { enable ->
                             if (enable && !AppLockAuthenticator.canAuthenticate(this)) {
                                 Toast.makeText(
@@ -1067,7 +1126,7 @@ class MainActivity : FragmentActivity() {
                                 isAppLockEnabled = enable
                                 isUnlocked = true
                                 promptShownForCurrentLock = false
-                                updateSecureWindowFlag(enable)
+                                refreshSecureWindowFlag()
                                 true
                             }
                         },
@@ -1095,9 +1154,15 @@ class MainActivity : FragmentActivity() {
 
     override fun onStop() {
         super.onStop()
-        if (!authInProgress && !isChangingConfigurations && SecurityPreferences(this).isAppLockEnabled) {
-            isUnlocked = false
-            promptShownForCurrentLock = false
+        if (!authInProgress && !isChangingConfigurations) {
+            if (isTrashOpen) {
+                isTrashOpen = false
+                refreshSecureWindowFlag()
+            }
+            if (SecurityPreferences(this).isAppLockEnabled) {
+                isUnlocked = false
+                promptShownForCurrentLock = false
+            }
         }
     }
 }
@@ -1174,6 +1239,9 @@ fun AlNilAppRoot(
     onThemeChange: (Int) -> Unit,
     isAppLockEnabled: Boolean,
     hidePrivateContent: Boolean,
+    isTrashOpen: Boolean,
+    onRequestOpenTrash: (() -> Unit) -> Unit,
+    onCloseTrash: () -> Unit,
     onToggleAppLock: (Boolean) -> Boolean,
     onToggleHidePrivateContent: (Boolean) -> Unit
 ) {
@@ -1191,13 +1259,13 @@ fun AlNilAppRoot(
     var tab by remember { mutableIntStateOf(0) }
     var selectedEventId by remember { mutableStateOf<String?>(null) }
     var showAdd by remember { mutableStateOf(false) }
-    var showTrash by remember { mutableStateOf(false) }
     var editTarget by remember { mutableStateOf<BirthdayEvent?>(null) }
     var cardTarget by remember { mutableStateOf<BirthdayEvent?>(null) }
 
     val openTrash: () -> Unit = {
-        allEvents = repo.purgeExpiredTrash(ctx)
-        showTrash = true
+        onRequestOpenTrash {
+            allEvents = repo.purgeExpiredTrash(ctx)
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -1211,23 +1279,10 @@ fun AlNilAppRoot(
                 title = { Text("🎂 ${stringResource(R.string.app_name)}", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 actions = {
                     IconButton(onClick = openTrash) {
-                        if (trashedEvents.isNotEmpty()) {
-                            BadgedBox(
-                                badge = {
-                                    Badge {
-                                        Text(
-                                            text = String.format(Locale.US, "%d", trashedEvents.size),
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-                                }
-                            ) {
-                                Icon(Icons.Default.DeleteOutline, contentDescription = stringResource(R.string.trash_title))
-                            }
-                        } else {
-                            Icon(Icons.Default.DeleteOutline, contentDescription = stringResource(R.string.trash_title))
-                        }
+                        Icon(
+                            Icons.Default.DeleteOutline,
+                            contentDescription = stringResource(R.string.trash_settings_title)
+                        )
                     }
                     IconButton(onClick = {
                         columns = if (columns == 1) 2 else 1
@@ -1283,7 +1338,6 @@ fun AlNilAppRoot(
                     columns = columns,
                     isAppLockEnabled = isAppLockEnabled,
                     hidePrivateContent = hidePrivateContent,
-                    trashCount = trashedEvents.size,
                     onTheme = onThemeChange,
                     onCols = { columns = it; repo.setColumns(it) },
                     onToneSettings = { ReminderScheduler.openSystemToneSettings(ctx) },
@@ -1327,10 +1381,10 @@ fun AlNilAppRoot(
         )
     }
 
-    if (showTrash) {
+    if (isTrashOpen) {
         TrashScreenDialog(
             trashedEvents = trashedEvents,
-            onDismiss = { showTrash = false },
+            onDismiss = onCloseTrash,
             onRestore = { ev ->
                 val restored = ev.copy(deletedAt = null).normalized()
                 val updatedAll = allEvents.map { if (it.id == restored.id) restored else it }
@@ -1667,7 +1721,8 @@ fun TrashScreenDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
+            decorFitsSystemWindows = false,
+            securePolicy = SecureFlagPolicy.SecureOn
         )
     ) {
         Surface(
@@ -2168,7 +2223,6 @@ fun SettingsScreen(
     columns: Int,
     isAppLockEnabled: Boolean,
     hidePrivateContent: Boolean,
-    trashCount: Int,
     onTheme: (Int) -> Unit,
     onCols: (Int) -> Unit,
     onToneSettings: () -> Unit,
@@ -2247,7 +2301,7 @@ fun SettingsScreen(
             }
         }
 
-        /* ---------- بطاقة سلة المحذوفات 🗑️ ---------- */
+        /* ---------- بطاقة سلة المحذوفات 🔒 (بدون إظهار عدد المحذوفات) ---------- */
         ElevatedCard(
             onClick = onOpenTrash,
             shape = RoundedCornerShape(16.dp),
@@ -2267,7 +2321,7 @@ fun SettingsScreen(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Default.DeleteOutline,
+                            imageVector = Icons.Default.Lock,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onErrorContainer
                         )
@@ -2275,7 +2329,7 @@ fun SettingsScreen(
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "${stringResource(R.string.trash_with_count, String.format(Locale.US, "%d", trashCount))} 🗑️",
+                        text = stringResource(R.string.trash_settings_title),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )

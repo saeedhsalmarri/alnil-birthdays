@@ -39,4 +39,8 @@
     <string name="empty_trash_btn">清空回收站</string>
     <string name="confirm_empty_trash_msg">确定要永久删除回收站中的全部 %1$s 个项目吗？此操作无法撤销。</string>
     <string name="restored_toast">已恢复 %1$s</string>
+    <string name="trash_settings_title">回收站 🔒</string>
+    <string name="trash_auth_title">确认进入回收站</string>
+    <string name="trash_auth_subtitle">请使用指纹、图案或密码验证以查看已删除项目</string>
+    <string name="trash_lock_unavailable">请先在设备设置中启用锁屏密码或生物识别，然后再打开回收站</string>
 </resources>

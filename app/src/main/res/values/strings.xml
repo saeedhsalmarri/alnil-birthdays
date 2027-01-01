@@ -39,4 +39,8 @@
     <string name="empty_trash_btn">Empty Trash</string>
     <string name="confirm_empty_trash_msg">Are you sure you want to permanently delete all %1$s items in the Trash? This action cannot be undone.</string>
     <string name="restored_toast">Restored %1$s</string>
+    <string name="trash_settings_title">Trash 🔒</string>
+    <string name="trash_auth_title">Confirm Trash Access</string>
+    <string name="trash_auth_subtitle">Verify with fingerprint, pattern, or PIN to view deleted items</string>
+    <string name="trash_lock_unavailable">Please enable screen lock or biometrics in device settings first to open Trash</string>
 </resources>

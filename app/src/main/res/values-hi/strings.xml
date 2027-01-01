@@ -39,4 +39,8 @@
     <string name="empty_trash_btn">ट्रैश खाली करें</string>
     <string name="confirm_empty_trash_msg">क्या आप वाकई ट्रैश के सभी %1$s आइटम स्थायी रूप से हटाना चाहते हैं? इसे वापस नहीं लाया जा सकता।</string>
     <string name="restored_toast">%1$s पुनर्स्थापित किया गया</string>
+    <string name="trash_settings_title">ट्रैश 🔒</string>
+    <string name="trash_auth_title">ट्रैश प्रवेश की पुष्टि करें</string>
+    <string name="trash_auth_subtitle">हटाए गए आइटम देखने के लिए फ़िंगरप्रिंट, पैटर्न या पिन से सत्यापित करें</string>
+    <string name="trash_lock_unavailable">ट्रैश खोलने के लिए कृपया पहले डिवाइस सेटिंग्स में स्क्रीन लॉक या बायोमेट्रिक्स चालू करें</string>
 </resources>
