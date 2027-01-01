@@ -7,4 +7,16 @@
     <string name="next_event">اگلی سالگرہ</string>
     <string name="add_birthday">سالگرہ شامل کریں</string>
     <string name="greet_btn">مبارکباد</string>
+    <string name="security_section_title">سیکیورٹی اور ایپ لاک 🔒</string>
+    <string name="app_lock_title">ایپ لاک</string>
+    <string name="app_lock_desc">فنگر پرنٹ، چہرے یا فون کے اسکرین لاک سے ایپ کی حفاظت کریں</string>
+    <string name="hide_private_content_title">لاک اسکرین اور وجیٹس میں نام چھپائیں</string>
+    <string name="hide_private_content_desc">ایپ لاک فعال ہونے پر لاک اسکرین اطلاعات اور ہوم اسکرین وجیٹس سے نام اور عمریں چھپاتا ہے</string>
+    <string name="app_lock_unavailable">براہ کرم پہلے فون کی ترتیبات میں اسکرین لاک یا بایومیٹرکس فعال کریں</string>
+    <string name="lock_screen_subtitle">ایپ مقفل ہے — جاری رکھنے کے لیے شناخت کی تصدیق کریں</string>
+    <string name="lock_screen_unlock_btn">ان لاک کریں</string>
+    <string name="biometric_prompt_title">ایپ ان لاک کریں</string>
+    <string name="biometric_prompt_subtitle">فنگر پرنٹ، چہرہ، پیٹرن یا پن استعمال کریں</string>
+    <string name="notif_locked_public_text">🎂 آپ کے پاس سالگرہ کی یاد دہانی ہے — تفصیلات دیکھنے کے لیے ایپ کھولیں</string>
+    <string name="widget_locked_message">ایپ مقفل ہے — ان لاک کرنے کے لیے ٹیپ کریں</string>
 </resources>

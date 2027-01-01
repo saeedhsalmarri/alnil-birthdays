@@ -7,4 +7,16 @@
     <string name="next_event">Nächster</string>
     <string name="add_birthday">Hinzufügen</string>
     <string name="greet_btn">Grüßen</string>
+    <string name="security_section_title">Sicherheit &amp; App-Sperre 🔒</string>
+    <string name="app_lock_title">App-Sperre</string>
+    <string name="app_lock_desc">App mit Fingerabdruck, Gesichtserkennung oder Displaysperre schützen</string>
+    <string name="hide_private_content_title">Namen auf Sperrbildschirm &amp; Widgets ausblenden</string>
+    <string name="hide_private_content_desc">Blendet Namen und Alter in Sperrbildschirm-Benachrichtigungen und Startbildschirm-Widgets aus, solange die App-Sperre aktiv ist</string>
+    <string name="app_lock_unavailable">Bitte richte zuerst eine Displaysperre oder Biometrie in den Geräteeinstellungen ein</string>
+    <string name="lock_screen_subtitle">App ist gesperrt — Identität bestätigen, um fortzufahren</string>
+    <string name="lock_screen_unlock_btn">Entsperren</string>
+    <string name="biometric_prompt_title">App entsperren</string>
+    <string name="biometric_prompt_subtitle">Fingerabdruck, Gesicht, PIN, Muster oder Passwort verwenden</string>
+    <string name="notif_locked_public_text">🎂 Du hast eine Geburtstagserinnerung — öffne die App für Details</string>
+    <string name="widget_locked_message">App gesperrt — zum Entsperren tippen</string>
 </resources>

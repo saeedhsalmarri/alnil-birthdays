@@ -7,4 +7,16 @@
     <string name="next_event">अगला जन्मदिन</string>
     <string name="add_birthday">जन्मदिन जोड़ें</string>
     <string name="greet_btn">शुभकामना</string>
+    <string name="security_section_title">सुरक्षा और ऐप लॉक 🔒</string>
+    <string name="app_lock_title">ऐप लॉक</string>
+    <string name="app_lock_desc">फ़िंगरप्रिंट, फेस या फ़ोन स्क्रीन लॉक से ऐप सुरक्षित करें</string>
+    <string name="hide_private_content_title">लॉक स्क्रीन और विजेट पर नाम छिपाएं</string>
+    <string name="hide_private_content_desc">ऐप लॉक चालू रहने पर लॉक स्क्रीन सूचनाओं और होम स्क्रीन विजेट से नाम और उम्र छिपाता है</string>
+    <string name="app_lock_unavailable">कृपया पहले फ़ोन सेटिंग्स में स्क्रीन लॉक या बायोमेट्रिक्स चालू करें</string>
+    <string name="lock_screen_subtitle">ऐप लॉक है — जारी रखने के लिए अपनी पहचान सत्यापित करें</string>
+    <string name="lock_screen_unlock_btn">अनलॉक करें</string>
+    <string name="biometric_prompt_title">ऐप अनलॉक करें</string>
+    <string name="biometric_prompt_subtitle">फ़िंगरप्रिंट, फेस, पिन, पैटर्न या पासवर्ड का उपयोग करें</string>
+    <string name="notif_locked_public_text">🎂 आपके पास एक जन्मदिन रिमाइंडर है — विवरण देखने के लिए ऐप खोलें</string>
+    <string name="widget_locked_message">ऐप लॉक है — अनलॉक करने के लिए टैप करें</string>
 </resources>

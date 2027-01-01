@@ -11,10 +11,12 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.provider.Settings
+import android.view.WindowManager
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
@@ -31,12 +33,15 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.fragment.app.FragmentActivity
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.action.actionStartActivity
@@ -46,6 +51,7 @@ import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
 import androidx.glance.background
+import androidx.glance.color.ColorProvider as DayNightColorProvider
 import androidx.glance.layout.Alignment as GlanceAlignment
 import androidx.glance.layout.Column as GlanceColumn
 import androidx.glance.layout.Spacer as GlanceSpacer
@@ -54,6 +60,7 @@ import androidx.glance.layout.height as glanceHeight
 import androidx.glance.layout.padding as glancePadding
 import androidx.glance.text.FontWeight as GlanceFontWeight
 import androidx.glance.text.Text as GlanceText
+import androidx.glance.text.TextAlign as GlanceTextAlign
 import androidx.glance.text.TextStyle as GlanceTextStyle
 import androidx.glance.unit.ColorProvider
 import com.google.gson.Gson
@@ -312,6 +319,79 @@ class EventRepository(context: Context) {
     )
 }
 
+/* ==================== إعدادات الأمان وقفل التطبيق والخصوصية ==================== */
+
+class SecurityPreferences(context: Context) {
+    private val prefs = context.getSharedPreferences("alnil_security_prefs", Context.MODE_PRIVATE)
+
+    var isAppLockEnabled: Boolean
+        get() = prefs.getBoolean("app_lock_enabled", false)
+        set(value) {
+            prefs.edit().putBoolean("app_lock_enabled", value).commit()
+        }
+
+    var hidePrivateContent: Boolean
+        get() = prefs.getBoolean("hide_private_content", true)
+        set(value) {
+            prefs.edit().putBoolean("hide_private_content", value).commit()
+        }
+
+    val shouldHidePrivateContent: Boolean
+        get() = isAppLockEnabled && hidePrivateContent
+}
+
+object AppLockAuthenticator {
+    fun allowedAuthenticators(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        } else {
+            BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        }
+
+    fun canAuthenticate(context: Context): Boolean {
+        val status = BiometricManager.from(context).canAuthenticate(allowedAuthenticators())
+        return status == BiometricManager.BIOMETRIC_SUCCESS
+    }
+
+    fun authenticate(
+        activity: FragmentActivity,
+        onStarted: () -> Unit,
+        onSuccess: () -> Unit,
+        onErrorOrCancelled: () -> Unit
+    ) {
+        if (!canAuthenticate(activity)) {
+            onSuccess()
+            return
+        }
+        onStarted()
+        val executor = ContextCompat.getMainExecutor(activity)
+        val prompt = BiometricPrompt(
+            activity,
+            executor,
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    super.onAuthenticationSucceeded(result)
+                    onSuccess()
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    super.onAuthenticationError(errorCode, errString)
+                    onErrorOrCancelled()
+                }
+            }
+        )
+        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+            .setTitle(activity.getString(R.string.biometric_prompt_title))
+            .setSubtitle(activity.getString(R.string.biometric_prompt_subtitle))
+            .setAllowedAuthenticators(allowedAuthenticators())
+            .build()
+        runCatching { prompt.authenticate(promptInfo) }.onFailure { onErrorOrCancelled() }
+    }
+}
+
 /* ==================== منبهات التذكير بنغمة إشعارات الهاتف ==================== */
 
 object ReminderScheduler {
@@ -334,6 +414,7 @@ object ReminderScheduler {
             description = "تنبيهات مرنة ومتعددة لأعياد الميلاد بنغمة إشعارات الهاتف"
             setSound(defaultTone, audioAttr)
             enableVibration(true)
+            lockscreenVisibility = Notification.VISIBILITY_PRIVATE
         }
         nm.createNotificationChannel(channel)
     }
@@ -498,21 +579,39 @@ class ReminderReceiver : BroadcastReceiver() {
         }
 
         val notifId = eventId.hashCode() xor offsetMin.hashCode()
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
         val openApp = PendingIntent.getActivity(
-            context, notifId,
-            Intent(context, MainActivity::class.java),
+            context, notifId, openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val notif = NotificationCompat.Builder(context, ReminderScheduler.CHANNEL_ID)
+
+        val hidePrivate = SecurityPreferences(context).shouldHidePrivateContent
+        val builder = NotificationCompat.Builder(context, ReminderScheduler.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(body)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(openApp)
-            .build()
+
+        if (hidePrivate) {
+            val publicVersion = NotificationCompat.Builder(context, ReminderScheduler.CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(context.getString(R.string.app_name))
+                .setContentText(context.getString(R.string.notif_locked_public_text))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setAutoCancel(true)
+                .setContentIntent(openApp)
+                .build()
+            builder
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(publicVersion)
+        }
+
         context.getSystemService(NotificationManager::class.java)
-            .notify(notifId, notif)
+            .notify(notifId, builder.build())
 
         /* إعادة الجدولة التلقائية للسنة القادمة لكل عيد ميلاد مفعّل فيه التكرار السنوي */
         if (savedEvent != null && savedEvent.effectiveRepeatYearly) {
@@ -674,9 +773,82 @@ object CardStudioEngine {
 
 abstract class BaseAlNilWidget(private val mode: Int) : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        if (SecurityPreferences(context).shouldHidePrivateContent) {
+            val appTitle = context.getString(R.string.app_name)
+            val lockedMessage = context.getString(R.string.widget_locked_message)
+            provideContent { LockedWidgetBody(appTitle, lockedMessage, mode) }
+            return
+        }
         val now = LocalDateTime.now()
         val sorted = EventRepository(context).loadEvents().sortedBy { it.sortKey(now) }
         provideContent { WidgetBody(sorted, mode, now) }
+    }
+}
+
+@Composable
+private fun LockedWidgetBody(appTitle: String, lockedMessage: String, mode: Int) {
+    val bgColor = DayNightColorProvider(
+        day = ComposeColor(0xFFF1F5F9),
+        night = ComposeColor(0xFF191F28)
+    )
+    val titleColor = DayNightColorProvider(
+        day = ComposeColor(0xFF0F172A),
+        night = ComposeColor(0xFFF8FAFC)
+    )
+    val subtitleColor = DayNightColorProvider(
+        day = ComposeColor(0xFF334155),
+        night = ComposeColor(0xFFCBD5E1)
+    )
+    GlanceColumn(
+        modifier = GlanceModifier.glanceFillMaxSize()
+            .background(bgColor)
+            .clickable(actionStartActivity<MainActivity>())
+            .glancePadding(if (mode == 1) 8.dp else 14.dp),
+        verticalAlignment = GlanceAlignment.CenterVertically,
+        horizontalAlignment = GlanceAlignment.CenterHorizontally
+    ) {
+        if (mode == 1) {
+            GlanceText(
+                text = "🔒 $lockedMessage",
+                style = GlanceTextStyle(
+                    color = titleColor,
+                    fontWeight = GlanceFontWeight.Bold,
+                    fontSize = 12.sp,
+                    textAlign = GlanceTextAlign.Center
+                ),
+                maxLines = 2
+            )
+        } else {
+            GlanceText(
+                text = "🔒",
+                style = GlanceTextStyle(
+                    color = titleColor,
+                    fontSize = if (mode == 4) 28.sp else 22.sp,
+                    textAlign = GlanceTextAlign.Center
+                )
+            )
+            GlanceSpacer(GlanceModifier.glanceHeight(4.dp))
+            GlanceText(
+                text = appTitle,
+                style = GlanceTextStyle(
+                    color = titleColor,
+                    fontWeight = GlanceFontWeight.Bold,
+                    fontSize = 13.sp,
+                    textAlign = GlanceTextAlign.Center
+                ),
+                maxLines = 1
+            )
+            GlanceSpacer(GlanceModifier.glanceHeight(4.dp))
+            GlanceText(
+                text = lockedMessage,
+                style = GlanceTextStyle(
+                    color = subtitleColor,
+                    fontSize = 12.sp,
+                    textAlign = GlanceTextAlign.Center
+                ),
+                maxLines = 2
+            )
+        }
     }
 }
 
@@ -749,7 +921,7 @@ suspend fun refreshAllWidgets(context: Context) {
     runCatching { WidgetList().updateAll(context) }
 }
 
-/* ==================== واجهة المستخدم الرئيسية ==================== */
+/* ==================== واجهة المستخدم الرئيسية وقفل التطبيق ==================== */
 
 private val appPalettes = listOf(
     ComposeColor(0xFF0284C7), ComposeColor(0xFF4F46E5), ComposeColor(0xFF059669),
@@ -758,29 +930,205 @@ private val appPalettes = listOf(
     ComposeColor(0xFF475569)
 )
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private val notifLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+
+    private var isAppLockEnabled by mutableStateOf(false)
+    private var hidePrivateContent by mutableStateOf(true)
+    private var isUnlocked by mutableStateOf(true)
+    private var authInProgress = false
+    private var promptShownForCurrentLock = false
+
+    private fun updateSecureWindowFlag(secure: Boolean) {
+        if (secure) {
+            window.setFlags(
+                WindowManager.LayoutParams.FLAG_SECURE,
+                WindowManager.LayoutParams.FLAG_SECURE
+            )
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+
+    private fun triggerUnlockPrompt() {
+        if (authInProgress) return
+        AppLockAuthenticator.authenticate(
+            activity = this,
+            onStarted = { authInProgress = true },
+            onSuccess = {
+                authInProgress = false
+                isUnlocked = true
+                promptShownForCurrentLock = false
+            },
+            onErrorOrCancelled = {
+                authInProgress = false
+            }
+        )
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val sec = SecurityPreferences(this)
+        isAppLockEnabled = sec.isAppLockEnabled
+        hidePrivateContent = sec.hidePrivateContent
+        isUnlocked = !isAppLockEnabled
+        promptShownForCurrentLock = false
+        updateSecureWindowFlag(isAppLockEnabled)
+
         ReminderScheduler.ensureChannel(this)
         ReminderScheduler.rescheduleAll(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        setContent { AlNilAppRoot() }
+
+        setContent {
+            val repo = remember { EventRepository(this) }
+            var themeIdx by remember { mutableIntStateOf(repo.getThemeIndex()) }
+            val primary = appPalettes[themeIdx.coerceIn(0, appPalettes.lastIndex)]
+            val scheme = if (isSystemInDarkTheme()) darkColorScheme(primary = primary) else lightColorScheme(primary = primary)
+
+            MaterialTheme(colorScheme = scheme) {
+                if (isAppLockEnabled && !isUnlocked) {
+                    AppLockScreen(
+                        onUnlockClick = { triggerUnlockPrompt() }
+                    )
+                } else {
+                    AlNilAppRoot(
+                        repo = repo,
+                        themeIdx = themeIdx,
+                        onThemeChange = { idx ->
+                            themeIdx = idx
+                            repo.setThemeIndex(idx)
+                        },
+                        isAppLockEnabled = isAppLockEnabled,
+                        hidePrivateContent = hidePrivateContent,
+                        onToggleAppLock = { enable ->
+                            if (enable && !AppLockAuthenticator.canAuthenticate(this)) {
+                                Toast.makeText(
+                                    this,
+                                    getString(R.string.app_lock_unavailable),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                                false
+                            } else {
+                                sec.isAppLockEnabled = enable
+                                isAppLockEnabled = enable
+                                isUnlocked = true
+                                promptShownForCurrentLock = false
+                                updateSecureWindowFlag(enable)
+                                true
+                            }
+                        },
+                        onToggleHidePrivateContent = { hide ->
+                            sec.hidePrivateContent = hide
+                            hidePrivateContent = hide
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (isAppLockEnabled && !isUnlocked && !authInProgress && !promptShownForCurrentLock) {
+            promptShownForCurrentLock = true
+            window.decorView.post {
+                if (!isFinishing && !isDestroyed && isAppLockEnabled && !isUnlocked && !authInProgress) {
+                    triggerUnlockPrompt()
+                }
+            }
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!authInProgress && !isChangingConfigurations && SecurityPreferences(this).isAppLockEnabled) {
+            isUnlocked = false
+            promptShownForCurrentLock = false
+        }
+    }
+}
+
+@Composable
+fun AppLockScreen(onUnlockClick: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 32.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(88.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.Lock,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(44.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            Text(
+                text = stringResource(R.string.app_name),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.lock_screen_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(28.dp))
+            Button(
+                onClick = onUnlockClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp)
+            ) {
+                Icon(Icons.Default.Fingerprint, contentDescription = null, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.lock_screen_unlock_btn),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AlNilAppRoot() {
+fun AlNilAppRoot(
+    repo: EventRepository,
+    themeIdx: Int,
+    onThemeChange: (Int) -> Unit,
+    isAppLockEnabled: Boolean,
+    hidePrivateContent: Boolean,
+    onToggleAppLock: (Boolean) -> Boolean,
+    onToggleHidePrivateContent: (Boolean) -> Unit
+) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val repo = remember { EventRepository(ctx) }
     var events by remember { mutableStateOf(repo.loadEvents().sortedBy { it.sortKey() }) }
     var columns by remember { mutableIntStateOf(repo.getColumns()) }
-    var themeIdx by remember { mutableIntStateOf(repo.getThemeIndex()) }
     var tab by remember { mutableIntStateOf(0) }
     var selectedEventId by remember { mutableStateOf<String?>(null) }
     var showAdd by remember { mutableStateOf(false) }
@@ -791,98 +1139,104 @@ fun AlNilAppRoot() {
         refreshAllWidgets(ctx)
     }
 
-    val primary = appPalettes[themeIdx.coerceIn(0, appPalettes.lastIndex)]
-    val scheme = if (isSystemInDarkTheme()) darkColorScheme(primary = primary) else lightColorScheme(primary = primary)
-
-    MaterialTheme(colorScheme = scheme) {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = { Text("🎂 ${stringResource(R.string.app_name)}", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    actions = {
-                        IconButton(onClick = {
-                            columns = if (columns == 1) 2 else 1
-                            repo.setColumns(columns)
-                        }) {
-                            Icon(if (columns == 2) Icons.Default.ViewAgenda else Icons.Default.GridView, contentDescription = null)
-                        }
-                    }
-                )
-            },
-            floatingActionButton = {
-                if (tab == 0) {
-                    FloatingActionButton(onClick = {
-                        editTarget = null
-                        showAdd = true
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("🎂 ${stringResource(R.string.app_name)}", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                actions = {
+                    IconButton(onClick = {
+                        columns = if (columns == 1) 2 else 1
+                        repo.setColumns(columns)
                     }) {
-                        Icon(Icons.Default.Add, contentDescription = null)
+                        Icon(if (columns == 2) Icons.Default.ViewAgenda else Icons.Default.GridView, contentDescription = null)
                     }
-                }
-            },
-            bottomBar = {
-                NavigationBar {
-                    NavigationBarItem(tab == 0, { tab = 0 }, { Icon(Icons.Default.Cake, null) }, label = { Text(stringResource(R.string.tab_events), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
-                    NavigationBarItem(tab == 1, { tab = 1 }, { Icon(Icons.Default.PhotoLibrary, null) }, label = { Text(stringResource(R.string.tab_cards), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
-                    NavigationBarItem(tab == 2, { tab = 2 }, { Icon(Icons.Default.Settings, null) }, label = { Text(stringResource(R.string.tab_settings), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
-                }
-            }
-        ) { pad ->
-            Box(Modifier.padding(pad).fillMaxSize()) {
-                when (tab) {
-                    0 -> EventsScreen(
-                        events = events,
-                        columns = columns,
-                        selectedEventId = selectedEventId,
-                        onSelectEvent = { selectedEventId = it },
-                        onOpenCard = { cardTarget = it },
-                        onEdit = { editTarget = it },
-                        onDelete = { ev ->
-                            ReminderScheduler.cancel(ctx, ev)
-                            events = events.filterNot { it.id == ev.id }
-                            if (selectedEventId == ev.id) selectedEventId = null
-                            repo.saveEvents(events)
-                            scope.launch { refreshAllWidgets(ctx) }
-                        }
-                    )
-                    1 -> SavedCardsScreen()
-                    2 -> SettingsScreen(
-                        themeIdx = themeIdx,
-                        columns = columns,
-                        onTheme = { themeIdx = it; repo.setThemeIndex(it) },
-                        onCols = { columns = it; repo.setColumns(it) },
-                        onToneSettings = { ReminderScheduler.openSystemToneSettings(ctx) }
-                    )
-                }
-            }
-        }
-
-        if (showAdd || editTarget != null) {
-            AddOrEditEventDialog(
-                existing = editTarget,
-                onDismiss = {
-                    showAdd = false
-                    editTarget = null
-                },
-                onSave = { ev ->
-                    val normalizedEv = ev.normalized()
-                    val now = LocalDateTime.now()
-                    val updated = if (editTarget != null) {
-                        events.map { if (it.id == normalizedEv.id) normalizedEv else it }
-                    } else {
-                        events + normalizedEv
-                    }.sortedBy { it.sortKey(now) }
-                    events = updated
-                    repo.saveEvents(updated)
-                    ReminderScheduler.schedule(ctx, normalizedEv)
-                    selectedEventId = normalizedEv.id
-                    scope.launch { refreshAllWidgets(ctx) }
-                    showAdd = false
-                    editTarget = null
                 }
             )
+        },
+        floatingActionButton = {
+            if (tab == 0) {
+                FloatingActionButton(onClick = {
+                    editTarget = null
+                    showAdd = true
+                }) {
+                    Icon(Icons.Default.Add, contentDescription = null)
+                }
+            }
+        },
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(tab == 0, { tab = 0 }, { Icon(Icons.Default.Cake, null) }, label = { Text(stringResource(R.string.tab_events), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
+                NavigationBarItem(tab == 1, { tab = 1 }, { Icon(Icons.Default.PhotoLibrary, null) }, label = { Text(stringResource(R.string.tab_cards), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
+                NavigationBarItem(tab == 2, { tab = 2 }, { Icon(Icons.Default.Settings, null) }, label = { Text(stringResource(R.string.tab_settings), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
+            }
         }
-        cardTarget?.let { ev -> CardStudioDialog(event = ev, onDismiss = { cardTarget = null }) }
+    ) { pad ->
+        Box(Modifier.padding(pad).fillMaxSize()) {
+            when (tab) {
+                0 -> EventsScreen(
+                    events = events,
+                    columns = columns,
+                    selectedEventId = selectedEventId,
+                    onSelectEvent = { selectedEventId = it },
+                    onOpenCard = { cardTarget = it },
+                    onEdit = { editTarget = it },
+                    onDelete = { ev ->
+                        ReminderScheduler.cancel(ctx, ev)
+                        events = events.filterNot { it.id == ev.id }
+                        if (selectedEventId == ev.id) selectedEventId = null
+                        repo.saveEvents(events)
+                        scope.launch { refreshAllWidgets(ctx) }
+                    }
+                )
+                1 -> SavedCardsScreen()
+                2 -> SettingsScreen(
+                    themeIdx = themeIdx,
+                    columns = columns,
+                    isAppLockEnabled = isAppLockEnabled,
+                    hidePrivateContent = hidePrivateContent,
+                    onTheme = onThemeChange,
+                    onCols = { columns = it; repo.setColumns(it) },
+                    onToneSettings = { ReminderScheduler.openSystemToneSettings(ctx) },
+                    onToggleAppLock = { enabled ->
+                        if (onToggleAppLock(enabled)) {
+                            scope.launch { refreshAllWidgets(ctx) }
+                        }
+                    },
+                    onToggleHidePrivateContent = { hide ->
+                        onToggleHidePrivateContent(hide)
+                        scope.launch { refreshAllWidgets(ctx) }
+                    }
+                )
+            }
+        }
     }
+
+    if (showAdd || editTarget != null) {
+        AddOrEditEventDialog(
+            existing = editTarget,
+            onDismiss = {
+                showAdd = false
+                editTarget = null
+            },
+            onSave = { ev ->
+                val normalizedEv = ev.normalized()
+                val now = LocalDateTime.now()
+                val updated = if (editTarget != null) {
+                    events.map { if (it.id == normalizedEv.id) normalizedEv else it }
+                } else {
+                    events + normalizedEv
+                }.sortedBy { it.sortKey(now) }
+                events = updated
+                repo.saveEvents(updated)
+                ReminderScheduler.schedule(ctx, normalizedEv)
+                selectedEventId = normalizedEv.id
+                scope.launch { refreshAllWidgets(ctx) }
+                showAdd = false
+                editTarget = null
+            }
+        )
+    }
+    cardTarget?.let { ev -> CardStudioDialog(event = ev, onDismiss = { cardTarget = null }) }
 }
 
 @Composable
@@ -1327,8 +1681,88 @@ fun SavedCardsScreen() {
 }
 
 @Composable
-fun SettingsScreen(themeIdx: Int, columns: Int, onTheme: (Int) -> Unit, onCols: (Int) -> Unit, onToneSettings: () -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+fun SettingsScreen(
+    themeIdx: Int,
+    columns: Int,
+    isAppLockEnabled: Boolean,
+    hidePrivateContent: Boolean,
+    onTheme: (Int) -> Unit,
+    onCols: (Int) -> Unit,
+    onToneSettings: () -> Unit,
+    onToggleAppLock: (Boolean) -> Unit,
+    onToggleHidePrivateContent: (Boolean) -> Unit
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        /* ---------- بطاقة الأمان وقفل التطبيق والخصوصية ---------- */
+        ElevatedCard(
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.security_section_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = stringResource(R.string.app_lock_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = stringResource(R.string.app_lock_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = isAppLockEnabled,
+                        onCheckedChange = onToggleAppLock
+                    )
+                }
+                if (isAppLockEnabled) {
+                    HorizontalDivider()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = stringResource(R.string.hide_private_content_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = stringResource(R.string.hide_private_content_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = hidePrivateContent,
+                            onCheckedChange = onToggleHidePrivateContent
+                        )
+                    }
+                }
+            }
+        }
+
         Text("لوحات الألوان (10 ألوان)", fontWeight = FontWeight.Bold)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             appPalettes.forEachIndexed { i, c ->

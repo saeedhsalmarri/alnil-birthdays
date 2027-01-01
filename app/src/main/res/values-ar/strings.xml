@@ -7,4 +7,16 @@
     <string name="next_event">المناسبة القادمة</string>
     <string name="add_birthday">إضافة عيد ميلاد</string>
     <string name="greet_btn">تهنئة</string>
+    <string name="security_section_title">الأمان وقفل التطبيق 🔒</string>
+    <string name="app_lock_title">قفل التطبيق</string>
+    <string name="app_lock_desc">حماية التطبيق بالبصمة أو الوجه أو قفل شاشة الهاتف</string>
+    <string name="hide_private_content_title">إخفاء الأسماء في شاشة القفل والودجت</string>
+    <string name="hide_private_content_desc">يخفي الأسماء والأعمار عن إشعارات شاشة القفل وودجت الشاشة الرئيسية طالما قفل التطبيق مفعّل</string>
+    <string name="app_lock_unavailable">يرجى تفعيل قفل الشاشة أو البصمة في إعدادات الهاتف أولاً</string>
+    <string name="lock_screen_subtitle">التطبيق مقفل — تحقّق من هويتك للمتابعة</string>
+    <string name="lock_screen_unlock_btn">فتح القفل</string>
+    <string name="biometric_prompt_title">فتح قفل التطبيق</string>
+    <string name="biometric_prompt_subtitle">استخدم البصمة أو الوجه أو النمط أو الرقم السري</string>
+    <string name="notif_locked_public_text">🎂 لديك تذكير بعيد ميلاد — افتح التطبيق لعرض التفاصيل</string>
+    <string name="widget_locked_message">التطبيق مقفل — اضغط لفتح القفل</string>
 </resources>

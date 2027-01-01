@@ -7,4 +7,16 @@
     <string name="next_event">Sıradaki</string>
     <string name="add_birthday">Ekle</string>
     <string name="greet_btn">Kutla</string>
+    <string name="security_section_title">Güvenlik ve Uygulama Kilidi 🔒</string>
+    <string name="app_lock_title">Uygulama Kilidi</string>
+    <string name="app_lock_desc">Uygulamayı parmak izi, yüz tanıma veya ekran kilidi ile koruyun</string>
+    <string name="hide_private_content_title">Kilit ekranında ve widgetlarda isimleri gizle</string>
+    <string name="hide_private_content_desc">Uygulama Kilidi açıkken kilit ekranı bildirimlerinde ve ana ekran widgetlarında isimleri ve yaşları gizler</string>
+    <string name="app_lock_unavailable">Lütfen önce telefon ayarlarından ekran kilidi veya biyometriyi etkinleştirin</string>
+    <string name="lock_screen_subtitle">Uygulama kilitli — devam etmek için kimliğinizi doğrulayın</string>
+    <string name="lock_screen_unlock_btn">Kilidi Aç</string>
+    <string name="biometric_prompt_title">Uygulama Kilidini Aç</string>
+    <string name="biometric_prompt_subtitle">Parmak izi, yüz, PIN, desen veya şifre kullanın</string>
+    <string name="notif_locked_public_text">🎂 Bir doğum günü hatırlatıcınız var — detayları görmek için uygulamayı açın</string>
+    <string name="widget_locked_message">Uygulama kilitli — açmak için dokunun</string>
 </resources>

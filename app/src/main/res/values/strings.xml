@@ -7,4 +7,16 @@
     <string name="next_event">Next Birthday</string>
     <string name="add_birthday">Add Birthday</string>
     <string name="greet_btn">Wish</string>
+    <string name="security_section_title">Security &amp; App Lock 🔒</string>
+    <string name="app_lock_title">App Lock</string>
+    <string name="app_lock_desc">Protect the app with fingerprint, face, or device screen lock</string>
+    <string name="hide_private_content_title">Hide names on lock screen &amp; widgets</string>
+    <string name="hide_private_content_desc">Hides names and ages from lock screen notifications and home screen widgets while App Lock is enabled</string>
+    <string name="app_lock_unavailable">Please enable screen lock or biometrics in device settings first</string>
+    <string name="lock_screen_subtitle">App is locked — verify your identity to continue</string>
+    <string name="lock_screen_unlock_btn">Unlock</string>
+    <string name="biometric_prompt_title">Unlock Al-Nil Birthdays</string>
+    <string name="biometric_prompt_subtitle">Use fingerprint, face, PIN, pattern, or password</string>
+    <string name="notif_locked_public_text">🎂 You have a birthday reminder — open the app to view details</string>
+    <string name="widget_locked_message">App locked — tap to unlock</string>
 </resources>

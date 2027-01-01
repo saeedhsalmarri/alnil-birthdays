@@ -7,4 +7,16 @@
     <string name="next_event">Berikutnya</string>
     <string name="add_birthday">Tambah</string>
     <string name="greet_btn">Ucapkan</string>
+    <string name="security_section_title">Keamanan &amp; Kunci Aplikasi 🔒</string>
+    <string name="app_lock_title">Kunci Aplikasi</string>
+    <string name="app_lock_desc">Lindungi aplikasi dengan sidik jari, wajah, atau kunci layar perangkat</string>
+    <string name="hide_private_content_title">Sembunyikan nama di layar kunci &amp; widget</string>
+    <string name="hide_private_content_desc">Menyembunyikan nama dan usia dari notifikasi layar kunci serta widget layar utama saat Kunci Aplikasi aktif</string>
+    <string name="app_lock_unavailable">Aktifkan kunci layar atau biometrik di pengaturan ponsel terlebih dahulu</string>
+    <string name="lock_screen_subtitle">Aplikasi terkunci — verifikasi identitas Anda untuk melanjutkan</string>
+    <string name="lock_screen_unlock_btn">Buka Kunci</string>
+    <string name="biometric_prompt_title">Buka Kunci Aplikasi</string>
+    <string name="biometric_prompt_subtitle">Gunakan sidik jari, wajah, PIN, pola, atau sandi</string>
+    <string name="notif_locked_public_text">🎂 Anda memiliki pengingat ulang tahun — buka aplikasi untuk melihat detail</string>
+    <string name="widget_locked_message">Aplikasi terkunci — ketuk untuk membuka</string>
 </resources>

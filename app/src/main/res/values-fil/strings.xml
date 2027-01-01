@@ -7,4 +7,16 @@
     <string name="next_event">Susunod na Araw</string>
     <string name="add_birthday">Magdagdag ng Kaarawan</string>
     <string name="greet_btn">Batiin</string>
+    <string name="security_section_title">Seguridad at Lock ng App 🔒</string>
+    <string name="app_lock_title">Lock ng App</string>
+    <string name="app_lock_desc">Protektahan ang app gamit ang fingerprint, mukha, o screen lock ng telepono</string>
+    <string name="hide_private_content_title">Itago ang mga pangalan sa lock screen at widget</string>
+    <string name="hide_private_content_desc">Itinatago ang mga pangalan at edad sa mga abiso sa lock screen at home screen widget habang naka-on ang Lock ng App</string>
+    <string name="app_lock_unavailable">I-enable muna ang screen lock o biometrics sa mga setting ng telepono</string>
+    <string name="lock_screen_subtitle">Naka-lock ang app — i-verify ang iyong pagkakakilanlan upang magpatuloy</string>
+    <string name="lock_screen_unlock_btn">I-unlock</string>
+    <string name="biometric_prompt_title">I-unlock ang Al-Nil Kaarawan</string>
+    <string name="biometric_prompt_subtitle">Gumamit ng fingerprint, mukha, PIN, pattern, o password</string>
+    <string name="notif_locked_public_text">🎂 Mayroon kang paalala ng kaarawan — buksan ang app upang makita ang mga detalye</string>
+    <string name="widget_locked_message">Naka-lock ang app — pindutin upang i-unlock</string>
 </resources>

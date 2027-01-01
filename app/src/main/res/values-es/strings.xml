@@ -7,4 +7,16 @@
     <string name="next_event">Próximo</string>
     <string name="add_birthday">Añadir</string>
     <string name="greet_btn">Felicitar</string>
+    <string name="security_section_title">Seguridad y bloqueo 🔒</string>
+    <string name="app_lock_title">Bloqueo de aplicación</string>
+    <string name="app_lock_desc">Protege la aplicación con huella, rostro o bloqueo de pantalla</string>
+    <string name="hide_private_content_title">Ocultar nombres en pantalla de bloqueo y widgets</string>
+    <string name="hide_private_content_desc">Oculta nombres y edades en las notificaciones de pantalla de bloqueo y widgets mientras el bloqueo esté activado</string>
+    <string name="app_lock_unavailable">Activa primero el bloqueo de pantalla o la biometría en los ajustes del teléfono</string>
+    <string name="lock_screen_subtitle">Aplicación bloqueada — verifica tu identidad para continuar</string>
+    <string name="lock_screen_unlock_btn">Desbloquear</string>
+    <string name="biometric_prompt_title">Desbloquear aplicación</string>
+    <string name="biometric_prompt_subtitle">Usa huella, rostro, PIN, patrón o contraseña</string>
+    <string name="notif_locked_public_text">🎂 Tienes un recordatorio de cumpleaños — abre la aplicación para ver los detalles</string>
+    <string name="widget_locked_message">App bloqueada — toca para desbloquear</string>
 </resources>

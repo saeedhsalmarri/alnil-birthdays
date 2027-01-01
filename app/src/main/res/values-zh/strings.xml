@@ -7,4 +7,16 @@
     <string name="next_event">下一个生日</string>
     <string name="add_birthday">添加生日</string>
     <string name="greet_btn">祝福</string>
+    <string name="security_section_title">安全与应用锁 🔒</string>
+    <string name="app_lock_title">应用锁</string>
+    <string name="app_lock_desc">使用指纹、面部或设备锁屏密码保护应用</string>
+    <string name="hide_private_content_title">在锁屏和小组件中隐藏姓名</string>
+    <string name="hide_private_content_desc">开启应用锁时，在锁屏通知和桌面小组件中隐藏姓名和年龄</string>
+    <string name="app_lock_unavailable">请先在手机设置中启用锁屏密码或生物识别</string>
+    <string name="lock_screen_subtitle">应用已锁定 — 请验证身份以继续</string>
+    <string name="lock_screen_unlock_btn">解锁</string>
+    <string name="biometric_prompt_title">解锁应用</string>
+    <string name="biometric_prompt_subtitle">使用指纹、面部、PIN、图案或密码</string>
+    <string name="notif_locked_public_text">🎂 您有一条生日提醒 — 打开应用查看详情</string>
+    <string name="widget_locked_message">应用已锁定 — 点击解锁</string>
 </resources>

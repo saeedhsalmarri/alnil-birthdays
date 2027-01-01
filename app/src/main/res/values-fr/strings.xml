@@ -7,4 +7,16 @@
     <string name="next_event">Prochain</string>
     <string name="add_birthday">Ajouter</string>
     <string name="greet_btn">Vœux</string>
+    <string name="security_section_title">Sécurité et verrouillage 🔒</string>
+    <string name="app_lock_title">Verrouillage de l\'application</string>
+    <string name="app_lock_desc">Protégez l\'application par empreinte, visage ou verrouillage d\'écran</string>
+    <string name="hide_private_content_title">Masquer les noms sur l\'écran verrouillé et les widgets</string>
+    <string name="hide_private_content_desc">Masque les noms et âges des notifications sur l\'écran verrouillé et des widgets tant que le verrouillage est actif</string>
+    <string name="app_lock_unavailable">Activez d\'abord le verrouillage d\'écran ou la biométrie dans les paramètres</string>
+    <string name="lock_screen_subtitle">Application verrouillée — vérifiez votre identité pour continuer</string>
+    <string name="lock_screen_unlock_btn">Déverrouiller</string>
+    <string name="biometric_prompt_title">Déverrouiller l\'application</string>
+    <string name="biometric_prompt_subtitle">Utilisez l\'empreinte, le visage, le code ou le schéma</string>
+    <string name="notif_locked_public_text">🎂 Vous avez un rappel d\'anniversaire — ouvrez l\'application pour voir les détails</string>
+    <string name="widget_locked_message">Application verrouillée — appuyer pour déverrouiller</string>
 </resources>
